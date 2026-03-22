@@ -37,10 +37,10 @@ ALL_ASSETS = [
 
 
 def _mock_ticker(current: float, previous: float) -> MagicMock:
-    """Create a mock yf.Ticker with fast_info and info."""
+    """Create a mock yf.Ticker with fast_info."""
     ticker = MagicMock()
     ticker.fast_info.last_price = current
-    ticker.info = {"previousClose": previous}
+    ticker.fast_info.previous_close = previous
     return ticker
 
 

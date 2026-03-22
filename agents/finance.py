@@ -21,7 +21,7 @@ def _fetch_asset(symbol: str, label: str, category: str) -> dict[str, Any]:
         ticker = yf.Ticker(symbol)
         fast = ticker.fast_info
         current_price = float(fast.last_price)
-        previous_close = float(ticker.info["previousClose"])
+        previous_close = float(fast.previous_close)
         delta_pct = round((current_price - previous_close) / previous_close * 100, 2)
 
         if delta_pct > 0.05:
