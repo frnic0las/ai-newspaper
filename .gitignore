@@ -3,6 +3,7 @@ output/*
 logs/*
 !logs/.gitkeep
 config.yaml
+edition.txt
 .env
 __pycache__/
 *.pyc

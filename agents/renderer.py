@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
-EDITION_FILE = OUTPUT_DIR / "edition.txt"
+EDITION_FILE = Path(__file__).resolve().parent.parent / "edition.txt"
 
 
 def _set_french_locale() -> None:
