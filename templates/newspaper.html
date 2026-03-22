@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Morning Proof</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --ink-light: #444;
+    --ink-faint: #888;
+    --rule: #1a1a1a;
+    --rule-light: #ccc;
+    --bg: #ffffff;
+  }
+
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Georgia", "Times New Roman", serif;
+    font-size: 9pt;
+    line-height: 1.45;
+    color: var(--ink);
+    background: var(--bg);
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 12mm 14mm;
+  }
+
+  .font-sans {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+  }
+
+  /* ── MASTHEAD ── */
+  .masthead {
+    text-align: center;
+    border-bottom: 3px double var(--rule);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+
+  .masthead-vol {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 7pt;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .masthead-title {
+    font-size: 28pt;
+    font-weight: 700;
+    letter-spacing: 1px;
+    line-height: 1.1;
+    margin: 2px 0;
+  }
+
+  .masthead-tagline {
+    font-size: 7.5pt;
+    font-style: italic;
+    color: var(--ink-light);
+  }
+
+  .masthead-date {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 7pt;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-top: 2px;
+  }
+
+  /* ── FINANCE ── */
+  .finance-bar {
+    border: 1px solid var(--rule);
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    background: #ffffff;
+  }
+
+  .finance-header {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 7pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    border-bottom: 1px solid var(--rule-light);
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .finance-header .timestamp {
+    font-weight: 400;
+    color: var(--ink-faint);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .finance-grid {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .finance-category {
+    flex: 1;
+    min-width: 100px;
+  }
+
+  .finance-cat-title {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 6.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--ink-faint);
+    margin-bottom: 2px;
+  }
+
+  .finance-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 7.5pt;
+    line-height: 1.6;
+    border-bottom: 1px dotted var(--rule-light);
+  }
+
+  .fin-name {
+    font-weight: 600;
+    flex: 1;
+  }
+
+  .fin-price {
+    text-align: right;
+    min-width: 55px;
+    color: var(--ink-light);
+  }
+
+  .fin-delta {
+    text-align: right;
+    min-width: 50px;
+    font-weight: 600;
+  }
+
+  .fin-delta.up { color: #1a7a2f; }
+  .fin-delta.down { color: #b91c1c; }
+  .fin-delta.flat { color: var(--ink-faint); }
+
+  /* ── MUST READS ── */
+  .must-read-box {
+    border: 2px solid var(--rule);
+    padding: 6px 8px;
+    margin-bottom: 6px;
+  }
+
+  .must-read-header {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 7pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    border-bottom: 1px solid var(--rule-light);
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+  }
+
+  .must-read-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .must-read-num {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 14pt;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1;
+    min-width: 16px;
+  }
+
+  .must-read-title {
+    font-size: 9pt;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .must-read-desc {
+    font-size: 7.5pt;
+    color: var(--ink-light);
+    line-height: 1.3;
+  }
+
+  /* ── SOURCE TAGS ── */
+  .source-tag {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 6pt;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
+
+  .source-tag.bluesky { background: #ffffff; color: #1a5fb4; }
+  .source-tag.x { background: #ffffff; color: #1a1a1a; }
+  .source-tag.substack { background: #ffffff; color: #a34b00; }
+  .source-tag.email { background: #ffffff; color: #1a6b2a; }
+
+  /* ── EDITION NOTE ── */
+  .edition-note {
+    font-size: 7pt;
+    color: var(--ink-faint);
+    font-style: italic;
+    text-align: right;
+    margin-bottom: 4px;
+  }
+
+  /* ── SECTIONS ── */
+  .section-rule {
+    border-top: 2px solid var(--rule);
+    margin-top: 6px;
+    margin-bottom: 6px;
+    padding-top: 2px;
+  }
+
+  .section-label {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  .columns-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .col-span-2 {
+    grid-column: span 2;
+  }
+
+  article.article {
+    border-left: 1px solid var(--rule-light);
+    padding-left: 8px;
+  }
+
+  article.article:first-child {
+    border-left: none;
+    padding-left: 0;
+  }
+
+  .article-kicker {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 6.5pt;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--ink-faint);
+    margin-bottom: 1px;
+  }
+
+  .article-headline {
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 2px;
+  }
+
+  .article-headline.lg { font-size: 14pt; }
+  .article-headline.md { font-size: 10pt; }
+
+  .article-dek {
+    font-size: 8pt;
+    font-style: italic;
+    color: var(--ink-light);
+    margin-bottom: 3px;
+  }
+
+  .article-byline {
+    margin-bottom: 3px;
+  }
+
+  .article-body {
+    font-size: 8.5pt;
+    line-height: 1.45;
+    text-align: justify;
+    hyphens: auto;
+  }
+
+  .article-body.dropcap::first-letter {
+    font-size: 28pt;
+    float: left;
+    line-height: 0.8;
+    padding-right: 4px;
+    font-weight: 700;
+  }
+
+  /* ── FOOTER ── */
+  .footer {
+    border-top: 2px solid var(--rule);
+    margin-top: 10px;
+    padding-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 6.5pt;
+    color: var(--ink-faint);
+  }
+</style>
+</head>
+<body>
+
+<!-- ── MASTHEAD ── -->
+<header class="masthead">
+  <div class="masthead-vol">Vol. I · No. {{ edition_number }}</div>
+  <div class="masthead-title">The Morning Proof</div>
+  <div class="masthead-tagline">Your trusted sources, distilled before breakfast</div>
+  <div class="masthead-date">{{ date }}</div>
+</header>
+
+<!-- ── FINANCE ── -->
+<div class="finance-bar">
+  <div class="finance-header">
+    <span>Marchés &amp; Finance</span>
+    <span class="timestamp">Généré le {{ generated_at }}</span>
+  </div>
+  <div class="finance-grid">
+    {% for category, assets in finance.items() %}
+    <div class="finance-category">
+      <div class="finance-cat-title">{{ category }}</div>
+      {% for asset in assets %}
+      <div class="finance-row">
+        <span class="fin-name">{{ asset.label }}</span>
+        <span class="fin-price">
+          {% if asset.current_price %}{{ asset.current_price | round(2) }}{% else %}—{% endif %}
+        </span>
+        <span class="fin-delta {{ asset.direction }}">
+          {% if asset.delta_pct %}
+            {% if asset.direction == 'up' %}▲{% elif asset.direction == 'down' %}▼{% else %}—{% endif %}
+            {{ asset.delta_pct | abs | round(2) }}%
+          {% else %}—{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── MUST READS ── -->
+<div class="must-read-box">
+  <div class="must-read-header">À lire absolument</div>
+  {% for item in must_reads %}
+  <div class="must-read-item">
+    <span class="must-read-num">{{ loop.index }}</span>
+    <div>
+      <div class="must-read-title">{{ item.headline }}</div>
+      <div class="must-read-desc">
+        {{ item.deck }} ·
+        <span class="source-tag {{ item.source_type }}">{{ item.source_type | upper }}</span>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ── EDITION NOTE ── -->
+<div class="edition-note font-sans" style="font-size:7pt; color:var(--ink-faint); font-style:italic; text-align:right; margin-bottom:4px;">
+  ✦ {{ edition_note }}
+</div>
+
+<!-- ── ARTICLE SECTIONS ── -->
+{% for section_name, articles in sections.items() %}
+{% if articles %}
+<div class="section-rule">
+  <span class="section-label">{{ section_name }}</span>
+</div>
+<div class="columns-3">
+  {% for article in articles %}
+  <article class="article {% if loop.first and loop.length > 1 %}col-span-2{% endif %}">
+    <div class="article-kicker">{{ article.source_handle }}</div>
+    <h2 class="article-headline {% if loop.first %}lg{% else %}md{% endif %}">
+      {{ article.headline }}
+    </h2>
+    <p class="article-dek">{{ article.deck }}</p>
+    <div class="article-byline">
+      <span class="source-tag {{ article.source_type }}">
+        {{ article.source_type | upper }}
+      </span>
+    </div>
+    <p class="article-body {% if loop.first %}dropcap{% endif %}">
+      {{ article.summary }}
+    </p>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- ── FOOTER ── -->
+<footer class="footer">
+  <span>The Morning Proof — Généré {{ generated_at }}</span>
+  <span>Page 1 sur {{ config_pages }}</span>
+</footer>
+
+</body>
+</html>
