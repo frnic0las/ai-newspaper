@@ -163,7 +163,7 @@ async def fetch_bluesky(config: Config) -> list[dict[str, Any]]:
 
     try:
         async with MCPClient(
-            command=["npx", "-y", "@brianellin/bsky-mcp-server"],
+            command=["npx", "--prefer-offline", "@brianellin/bsky-mcp-server"],
             env=mcp_env,
         ) as client:
             for source in config.sources.bluesky:
