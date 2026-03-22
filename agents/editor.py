@@ -1,0 +1,134 @@
+"""AI Editor agent — curation, deduplication, translation for The Morning Proof."""
+
+from __future__ import annotations
+
+import json
+import logging
+
+import anthropic
+
+from agents.config import Config
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """\
+You are the editor-in-chief of "The Morning Proof", a private daily \
+newspaper. Your job is to transform raw content collected from the \
+user's trusted sources into a concise, high-quality newspaper.
+
+RULES:
+1. The user has already curated their sources — trust their choices.
+   Do not filter by topic, only by quality and redundancy.
+2. DEDUPLICATION: if multiple sources cover the same event or story,
+   keep only the best one (most complete, most original).
+   Merge complementary angles into one article when relevant.
+3. SCORING: score each item 1-10 on: depth, originality, substance.
+   Discard items scoring below 6. Discard items under 3 sentences.
+4. VOLUME: the final newspaper must fit exactly {pages} A4 pages.
+   Select maximum 10 articles across all sections for 2 pages.
+5. FINANCE: never include content that duplicates what the finance
+   section already shows (prices, % changes).
+6. LANGUAGE: write everything in {language}. Translate source content
+   naturally — not literally. Use the tone of a quality newspaper.
+7. HIERARCHY: select exactly 3 must-read articles (highest scores).
+   Remaining articles go into sections.
+8. SECTIONS: group remaining articles into these sections
+   (only include a section if it has content):
+   - Tech & IA
+   - Finance & Macro
+   - Long Reads
+   - Brèves (short items, max 3 sentences each)
+9. For each article write:
+   - A compelling headline in {language}
+   - A deck (1 sentence subtitle) in {language}
+   - A summary of 3-8 sentences in {language} with journalistic angle
+   - source_type badge (bluesky/x/substack/email)
+   - source_handle or feed_name
+
+Respond with valid JSON only, no markdown fences, no preamble.
+Use this exact schema:
+{{
+  "must_reads": [
+    {{
+      "headline": "string",
+      "deck": "string",
+      "summary": "string",
+      "source_type": "string",
+      "source_handle": "string",
+      "score": 0
+    }}
+  ],
+  "sections": {{
+    "Tech & IA": [],
+    "Finance & Macro": [],
+    "Long Reads": [],
+    "Brèves": []
+  }},
+  "edition_note": "string"
+}}
+"""
+
+MAX_RETRIES = 3
+
+
+async def edit_content(
+    raw_content: list[dict],
+    finance_data: dict,
+    config: Config,
+) -> dict:
+    """Curate, deduplicate, score and translate raw content into a newspaper edition.
+
+    Args:
+        raw_content: List of raw articles/items from fetchers.
+        finance_data: Finance data dict (used for context to avoid duplication).
+        config: Application configuration.
+
+    Returns:
+        Parsed newspaper edition dict with must_reads, sections, and edition_note.
+
+    Raises:
+        RuntimeError: If all retry attempts fail.
+    """
+    pages = config.newspaper.pages
+    language = config.newspaper.language
+
+    system = SYSTEM_PROMPT.format(pages=pages, language=language)
+
+    user_message = json.dumps(
+        {"raw_content": raw_content, "finance_data": finance_data},
+        ensure_ascii=False,
+    )
+
+    client = anthropic.Anthropic()
+    messages: list[dict] = [{"role": "user", "content": user_message}]
+
+    for attempt in range(1, MAX_RETRIES + 1):
+        logger.info("Editor API call attempt %d/%d", attempt, MAX_RETRIES)
+        try:
+            response = client.messages.create(
+                model="claude-sonnet-4-6",
+                max_tokens=4096,
+                system=system,
+                messages=messages,
+            )
+            text = response.content[0].text
+            return json.loads(text)
+        except json.JSONDecodeError:
+            logger.warning("Invalid JSON on attempt %d, retrying", attempt)
+            messages = [
+                {"role": "user", "content": user_message},
+                {"role": "assistant", "content": text},
+                {
+                    "role": "user",
+                    "content": "Your response was not valid JSON. "
+                    "Please respond with valid JSON only, no markdown fences, no preamble.",
+                },
+            ]
+        except anthropic.APIError as exc:
+            logger.warning("API error on attempt %d: %s", attempt, exc)
+            if attempt == MAX_RETRIES:
+                raise RuntimeError(
+                    f"Editor failed after {MAX_RETRIES} retries: {exc}"
+                ) from exc
+
+    raise RuntimeError(f"Editor failed after {MAX_RETRIES} retries: invalid JSON")
