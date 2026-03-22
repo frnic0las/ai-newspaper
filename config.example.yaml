@@ -1,5 +1,14 @@
-language: "fr"
-schedule: "06:00"
+newspaper:
+  pages: 2
+  language: "fr"
+  schedule:
+    time: "07:00"
+    days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
 
 sources:
   bluesky:

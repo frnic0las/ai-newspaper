@@ -43,9 +43,21 @@ class PrinterConfig:
 
 
 @dataclass
-class Config:
+class ScheduleConfig:
+    time: str = "07:00"
+    days: list[str] = field(default_factory=lambda: ["mon", "tue", "wed", "thu", "fri"])
+
+
+@dataclass
+class NewspaperConfig:
+    pages: int = 2
     language: str = "fr"
-    schedule: str = "06:00"
+    schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
+
+
+@dataclass
+class Config:
+    newspaper: NewspaperConfig = field(default_factory=NewspaperConfig)
     sources: SourcesConfig = field(default_factory=SourcesConfig)
     finance: FinanceConfig = field(default_factory=FinanceConfig)
     printer: PrinterConfig = field(default_factory=PrinterConfig)
@@ -102,9 +114,21 @@ def get_config(path: str = "config.yaml") -> Config:
     (base / "output" / "archive").mkdir(parents=True, exist_ok=True)
     (base / "logs").mkdir(parents=True, exist_ok=True)
 
+    # Parse newspaper
+    newspaper_raw = raw.get("newspaper", {})
+    schedule_raw = newspaper_raw.get("schedule", {})
+    schedule = ScheduleConfig(
+        time=schedule_raw.get("time", "07:00"),
+        days=schedule_raw.get("days", ["mon", "tue", "wed", "thu", "fri"]),
+    )
+    newspaper = NewspaperConfig(
+        pages=newspaper_raw.get("pages", 2),
+        language=newspaper_raw.get("language", "fr"),
+        schedule=schedule,
+    )
+
     return Config(
-        language=raw.get("language", "fr"),
-        schedule=raw.get("schedule", "06:00"),
+        newspaper=newspaper,
         sources=sources,
         finance=finance,
         printer=printer,

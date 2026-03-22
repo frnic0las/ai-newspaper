@@ -9,8 +9,14 @@ import yaml
 from agents.config import AssetConfig, Config, get_api_key, get_config
 
 SAMPLE_CONFIG = {
-    "language": "en",
-    "schedule": "07:30",
+    "newspaper": {
+        "pages": 2,
+        "language": "en",
+        "schedule": {
+            "time": "07:30",
+            "days": ["mon", "tue", "wed", "thu", "fri"],
+        },
+    },
     "sources": {
         "bluesky": [{"handle": "@test.bsky.social"}],
         "twitter": [{"handle": "@testuser"}],
@@ -39,8 +45,10 @@ def config_file(tmp_path):
 def test_get_config_loads_correctly(config_file):
     cfg = get_config(config_file)
     assert isinstance(cfg, Config)
-    assert cfg.language == "en"
-    assert cfg.schedule == "07:30"
+    assert cfg.newspaper.language == "en"
+    assert cfg.newspaper.pages == 2
+    assert cfg.newspaper.schedule.time == "07:30"
+    assert cfg.newspaper.schedule.days == ["mon", "tue", "wed", "thu", "fri"]
     assert cfg.printer.name == "TestPrinter"
     assert cfg.printer.copies == 2
     assert len(cfg.sources.bluesky) == 1
