@@ -1,11 +1,14 @@
-"""HTML renderer for The Morning Proof — ai-newspaper."""
+"""HTML renderer, PDF export and CUPS printing for The Morning Proof."""
 
 from __future__ import annotations
 
 import locale
 import logging
+import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -82,3 +85,59 @@ def render_newspaper(
 
     logger.info("Rendered edition #%d → %s", edition_number, output_path)
     return output_path
+
+
+def html_to_pdf(html_path: Path) -> Path:
+    """Convert an HTML file to PDF using WeasyPrint and archive a dated copy.
+
+    Args:
+        html_path: Path to the source HTML file.
+
+    Returns:
+        Path to the generated output/latest.pdf.
+    """
+    from weasyprint import HTML  # lazy import — requires system libs (pango, gobject)
+
+    pdf_path = OUTPUT_DIR / "latest.pdf"
+    try:
+        HTML(filename=str(html_path)).write_pdf(
+            str(pdf_path), presentational_hints=True,
+        )
+    except Exception:
+        logger.error("WeasyPrint failed to convert %s", html_path)
+        raise
+
+    archive_dir = OUTPUT_DIR / "archive"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    today = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d")
+    archive_path = archive_dir / f"{today}.pdf"
+    shutil.copy2(pdf_path, archive_path)
+
+    logger.info("PDF created → %s", pdf_path)
+    logger.info("PDF archived → %s", archive_path)
+    return pdf_path
+
+
+def print_pdf(pdf_path: Path, config: Config) -> None:
+    """Send a PDF to a local CUPS printer.
+
+    Args:
+        pdf_path: Path to the PDF file to print.
+        config: Application configuration (uses printer.name and printer.copies).
+    """
+    cmd = [
+        "lp", "-d", config.printer.name,
+        "-n", str(config.printer.copies),
+        str(pdf_path),
+    ]
+    logger.debug("CUPS command: %s", cmd)
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as exc:
+        logger.error("CUPS print failed: %s", exc.stderr)
+        raise
+    except FileNotFoundError:
+        logger.error(
+            "CUPS not found — is CUPS installed? (brew install cups on macOS)"
+        )
+        raise
