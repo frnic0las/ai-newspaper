@@ -105,6 +105,20 @@ class TestHtmlStripping:
         assert result[0]["summary"] == "Hello world"
         assert result[0]["full_text"] == "Full content here"
 
+    def test_html_entities_decoded(self):
+        entry = _make_entry(
+            "Post",
+            "https://a.com/3",
+            "<p>Tom &amp; Jerry&nbsp;rock</p>",
+            RECENT,
+        )
+        feed = _make_feed("Feed A", [entry])
+
+        with patch("agents.fetcher.feedparser.parse", return_value=feed):
+            result = fetch_substack(_make_config(["https://a.substack.com/feed"]))
+
+        assert result[0]["summary"] == "Tom & Jerry rock"
+
 
 class TestDeduplication:
     def test_duplicate_urls_deduplicated(self):

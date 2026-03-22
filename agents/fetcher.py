@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import logging
 import re
 from calendar import timegm
@@ -18,8 +19,12 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def _strip_html(text: str) -> str:
-    """Remove HTML tags from a string."""
-    return _HTML_TAG_RE.sub("", text)
+    """Remove HTML tags, decode entities, and normalize whitespace."""
+    if not text:
+        return ""
+    cleaned = _HTML_TAG_RE.sub("", text)
+    cleaned = html.unescape(cleaned)
+    return " ".join(cleaned.split())
 
 
 def _parse_published(entry: Any) -> datetime | None:
