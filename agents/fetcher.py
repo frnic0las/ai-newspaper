@@ -239,7 +239,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
         logger.error("IMAP_LOGIN or IMAP_PASSWORD not set in environment")
         return []
 
-    since_date = (datetime.utcnow() - timedelta(days=1)).strftime("%d-%b-%Y")
+    since_date = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%d-%b-%Y")
     results: list[dict[str, Any]] = []
     client: imapclient.IMAPClient | None = None
 
