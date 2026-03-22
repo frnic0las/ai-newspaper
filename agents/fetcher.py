@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import email.header
 import html
 import logging
 import os
@@ -11,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import feedparser
+import imapclient
 
 from agents.config import Config
 from agents.mcp_client import MCPClient
@@ -189,5 +191,123 @@ async def fetch_bluesky(config: Config) -> list[dict[str, Any]]:
     except Exception:
         logger.error("MCP server unavailable", exc_info=True)
         return []
+
+    return results
+
+
+def _decode_subject(subject: Any) -> str:
+    """Decode an email subject that may be bytes or encoded RFC 2047."""
+    if subject is None:
+        return ""
+    if isinstance(subject, bytes):
+        subject = subject.decode("utf-8", errors="replace")
+    parts = email.header.decode_header(subject)
+    decoded = []
+    for part, charset in parts:
+        if isinstance(part, bytes):
+            decoded.append(part.decode(charset or "utf-8", errors="replace"))
+        else:
+            decoded.append(part)
+    return " ".join(decoded)
+
+
+def _format_sender(addr: Any) -> str:
+    """Format an IMAP envelope address as 'Name <email>'."""
+    name = getattr(addr, "name", None) or b""
+    mailbox = getattr(addr, "mailbox", None) or b""
+    host = getattr(addr, "host", None) or b""
+    if isinstance(name, bytes):
+        name = name.decode("utf-8", errors="replace")
+    if isinstance(mailbox, bytes):
+        mailbox = mailbox.decode("utf-8", errors="replace")
+    if isinstance(host, bytes):
+        host = host.decode("utf-8", errors="replace")
+    email_addr = f"{mailbox}@{host}"
+    if name:
+        return f"{name} <{email_addr}>"
+    return email_addr
+
+
+def fetch_email(config: Config) -> list[dict[str, Any]]:
+    """Fetch unseen emails from the last 24h via IMAP."""
+    imap_host = config.sources.email.imap_host
+    imap_port = config.sources.email.imap_port
+    imap_login = os.environ.get("IMAP_LOGIN", "")
+    imap_password = os.environ.get("IMAP_PASSWORD", "")
+
+    if not imap_login or not imap_password:
+        logger.error("IMAP_LOGIN or IMAP_PASSWORD not set in environment")
+        return []
+
+    since_date = (datetime.utcnow() - timedelta(days=1)).strftime("%d-%b-%Y")
+    results: list[dict[str, Any]] = []
+    client: imapclient.IMAPClient | None = None
+
+    try:
+        client = imapclient.IMAPClient(imap_host, port=imap_port, ssl=False)
+        client.login(imap_login, imap_password)
+        client.select_folder("INBOX")
+
+        uids = client.search(["UNSEEN", "SINCE", since_date])
+
+        if not uids:
+            return []
+
+        messages = client.fetch(uids, ["ENVELOPE", "BODY[TEXT]"])
+
+        for uid, data in messages.items():
+            try:
+                envelope = data.get(b"ENVELOPE")
+                body_raw = data.get(b"BODY[TEXT]", b"")
+
+                if envelope is None:
+                    logger.warning("Skipping message %s: no envelope", uid)
+                    continue
+
+                # Sender
+                from_addrs = getattr(envelope, "from_", None) or []
+                sender = _format_sender(from_addrs[0]) if from_addrs else "unknown"
+
+                # Subject
+                subject = _decode_subject(getattr(envelope, "subject", None))
+
+                # Date
+                env_date = getattr(envelope, "date", None)
+                if env_date is not None:
+                    date_str = env_date.isoformat()
+                else:
+                    date_str = ""
+
+                # Body
+                if isinstance(body_raw, bytes):
+                    body_text = body_raw.decode("utf-8", errors="replace")
+                else:
+                    body_text = str(body_raw)
+                body_text = _strip_html(body_text)[:3000]
+
+                results.append({
+                    "source_type": "email",
+                    "sender": sender,
+                    "subject": subject,
+                    "date": date_str,
+                    "body_text": body_text,
+                })
+
+                client.add_flags(uid, [imapclient.SEEN])
+
+            except Exception:
+                logger.warning("Failed to parse message %s", uid, exc_info=True)
+                continue
+
+    except Exception:
+        logger.error("IMAP connection failed", exc_info=True)
+        return results
+
+    finally:
+        if client is not None:
+            try:
+                client.logout()
+            except Exception:
+                pass
 
     return results
