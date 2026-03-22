@@ -1,0 +1,11 @@
+anthropic
+pyyaml
+yfinance
+feedparser
+imapclient
+weasyprint
+schedule
+jinja2
+python-dotenv
+pytest
+pytest-cov

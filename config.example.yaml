@@ -1,0 +1,33 @@
+language: "fr"
+schedule: "06:00"
+
+sources:
+  bluesky:
+    - handle: "@handle1.bsky.social"
+    - handle: "@handle2.bsky.social"
+  twitter:
+    - handle: "@handle1"
+    - handle: "@handle2"
+  substack:
+    - url: "https://example1.substack.com/feed"
+    - url: "https://example2.substack.com/feed"
+  email:
+    imap_host: "127.0.0.1"
+    imap_port: 1143
+
+finance:
+  assets:
+    - { symbol: "EURUSD=X",  label: "EUR/USD",    category: "Forex" }
+    - { symbol: "GBPUSD=X",  label: "GBP/USD",    category: "Forex" }
+    - { symbol: "GC=F",      label: "GOLD",        category: "Commodities" }
+    - { symbol: "SI=F",      label: "SILVER",      category: "Commodities" }
+    - { symbol: "CL=F",      label: "OIL",         category: "Commodities" }
+    - { symbol: "^GSPC",     label: "S&P 500",     category: "Indices" }
+    - { symbol: "^IXIC",     label: "NASDAQ",      category: "Indices" }
+    - { symbol: "^DJI",      label: "DOW JONES",   category: "Indices" }
+    - { symbol: "BTC-USD",   label: "BITCOIN",     category: "Crypto" }
+    - { symbol: "ETH-USD",   label: "ETHEREUM",    category: "Crypto" }
+
+printer:
+  name: "My_Printer"
+  copies: 1
