@@ -271,6 +271,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
 
                 results.append({
                     "source_type": "email",
+                    "verbatim": config.sources.email.verbatim,
                     "sender": sender,
                     "subject": subject,
                     "date": date_str,

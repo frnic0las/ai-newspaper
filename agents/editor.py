@@ -29,20 +29,24 @@ RULES:
    Prefer longer summaries (6-8 sentences) for must-reads and lead articles. \
    Short articles (Brèves) should be 3-4 sentences minimum. \
    Never truncate content to fit — expand summaries if needed to fill pages.
-4b. EMAIL NEWSLETTERS — STRICT VERBATIM RULE: \
-   This rule overrides all other rules for email source items. \
-   - Extract EACH distinct article/section from the email as a \
-     separate item with its EXACT original title. Do not rephrase, \
-     reframe, merge or create new titles. \
-   - Copy the article body faithfully — you may trim length but \
-     never change the meaning or add information not in the source. \
-   - The headline field MUST be the exact title from the newsletter. \
-   - Remove ONLY these three things: \
-     (a) The personal greeting/introduction paragraph \
-     (b) Any section explicitly marked as sponsored, partenariat, \
-         collaboration commerciale, or publi-rédactionnel \
-     (c) Any section containing raw price tables or cours de bourse \
-   - Everything else from the email MUST be preserved as separate articles.
+4b. EMAIL NEWSLETTERS: \
+   For each email item, check the "verbatim" field. \
+   \
+   If verbatim=true: \
+   - Extract EACH distinct article/section as a SEPARATE item \
+   - The headline MUST be the exact original title, word for word \
+   - The summary MUST be the exact original body text, word for word. \
+     No trimming, no rephrasing, no summarizing whatsoever. \
+   - Do NOT score below 6 — include ALL articles regardless of score \
+   - Remove ONLY: \
+     (a) Personal greeting/introduction paragraph \
+     (b) Sections marked as sponsored, partenariat, collaboration \
+         commerciale, or publi-rédactionnel \
+     (c) Raw price tables or cours de bourse sections \
+   \
+   If verbatim=false: \
+   - Treat as a regular source item — apply normal scoring rules \
+   - Still extract each section as a separate item
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content

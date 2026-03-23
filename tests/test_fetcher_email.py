@@ -16,7 +16,7 @@ from agents.fetcher import fetch_email
 def _make_config() -> Config:
     return Config(
         sources=SourcesConfig(
-            email=EmailConfig(imap_host="127.0.0.1", imap_port=1143, ssl=True, folder="Newspaper"),
+            email=EmailConfig(imap_host="127.0.0.1", imap_port=1143, ssl=True, folder="Newspaper", verbatim=True),
         ),
         finance=FinanceConfig(),
         printer=PrinterConfig(),
@@ -154,6 +154,18 @@ class TestValidEmail:
             fetch_email(_make_config())
 
         client.select_folder.assert_called_once_with("Newspaper")
+
+    @patch.dict(os.environ, ENV, clear=False)
+    def test_verbatim_flag_in_output(self):
+        messages = {
+            1: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": b"body"}
+        }
+        client = _mock_imap_client(messages)
+
+        with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
+            result = fetch_email(_make_config())
+
+        assert result[0]["verbatim"] is True
 
 
 class TestErrorHandling:

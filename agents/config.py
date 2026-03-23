@@ -28,6 +28,7 @@ class EmailConfig:
     imap_port: int = 1143
     ssl: bool = True
     folder: str = "Newspaper"
+    verbatim: bool = False
 
 
 @dataclass
@@ -92,6 +93,7 @@ def get_config(path: str = "config.yaml") -> Config:
             imap_port=email_raw.get("imap_port", 1143),
             ssl=email_raw.get("ssl", True),
             folder=email_raw.get("folder", "Newspaper"),
+            verbatim=email_raw.get("verbatim", False),
         ),
     )
 
