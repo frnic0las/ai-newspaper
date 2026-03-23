@@ -76,8 +76,9 @@ def test_asset_config_fields(config_file):
 
 def test_missing_api_key_raises(config_file):
     with patch.dict(os.environ, {}, clear=True):
-        with pytest.raises(ValueError, match="ANTHROPIC_API_KEY is not set"):
-            get_config(config_file)
+        with patch("agents.config.load_dotenv"):
+            with pytest.raises(ValueError, match="ANTHROPIC_API_KEY is not set"):
+                get_config(config_file)
 
 
 @patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test-key"}, clear=False)
