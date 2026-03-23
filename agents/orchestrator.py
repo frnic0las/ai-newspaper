@@ -23,12 +23,13 @@ async def _wrap_sync(func, *args):  # type: ignore[no-untyped-def]
     return await loop.run_in_executor(None, func, *args)
 
 
-async def run_pipeline(config: Config, dry_run: bool = False) -> bool:
+async def run_pipeline(config: Config, dry_run: bool = False, pdf_only: bool = False) -> bool:
     """Run the full newspaper pipeline.
 
     Args:
         config: Application configuration.
         dry_run: If True, skip PDF generation and printing; open HTML instead.
+        pdf_only: If True, generate PDF but do not send to printer.
 
     Returns:
         True on success, False on any failure.
@@ -83,11 +84,14 @@ async def run_pipeline(config: Config, dry_run: bool = False) -> bool:
             logger.info("Dry run — skipping PDF generation")
         logger.info("Step 5 done in %.1fs", time.monotonic() - t0)
 
-        # STEP 6 — PRINT (skip if dry_run)
+        # STEP 6 — PRINT (skip if dry_run or pdf_only)
         t0 = time.monotonic()
         if not dry_run:
-            print_pdf(pdf_path, config)
-            logger.info("Sent to printer successfully")
+            if not pdf_only:
+                print_pdf(pdf_path, config)
+                logger.info("Sent to printer successfully")
+            else:
+                logger.info("PDF-only mode — skipping print")
         else:
             webbrowser.open(str(html_path.resolve()))
             logger.info("Dry run — opened HTML in browser")

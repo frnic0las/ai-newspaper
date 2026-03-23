@@ -141,6 +141,17 @@ async def test_dry_run_skips_pdf_and_print():
 
 
 @pytest.mark.asyncio
+async def test_pdf_only_skips_print():
+    stack, mocks = _patch_all()
+    with stack:
+        result = await run_pipeline(_make_config(), dry_run=False, pdf_only=True)
+
+    assert result is True
+    mocks["html_to_pdf"].assert_called_once()
+    mocks["print_pdf"].assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_non_dry_run_calls_pdf_and_print():
     stack, mocks = _patch_all()
     with stack:
