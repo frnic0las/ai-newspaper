@@ -136,6 +136,7 @@ def print_pdf(pdf_path: Path, config: Config) -> None:
         config: Application configuration (uses printer.name and printer.copies).
     """
     cmd = ["lp", "-d", config.printer.name, "-n", str(config.printer.copies)]
+    cmd += ["-o", "scaling=97"]
     if config.printer.duplex:
         cmd += ["-o", "sides=two-sided-long-edge"]
     cmd.append(str(pdf_path))
