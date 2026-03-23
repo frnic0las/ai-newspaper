@@ -26,6 +26,7 @@ class FinanceConfig:
 class EmailConfig:
     imap_host: str = "127.0.0.1"
     imap_port: int = 1143
+    ssl: bool = True
     folder: str = "Newspaper"
 
 
@@ -88,6 +89,7 @@ def get_config(path: str = "config.yaml") -> Config:
         email=EmailConfig(
             imap_host=email_raw.get("imap_host", "127.0.0.1"),
             imap_port=email_raw.get("imap_port", 1143),
+            ssl=email_raw.get("ssl", True),
             folder=email_raw.get("folder", "Newspaper"),
         ),
     )

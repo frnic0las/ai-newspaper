@@ -244,7 +244,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
     client: imapclient.IMAPClient | None = None
 
     try:
-        client = imapclient.IMAPClient(imap_host, port=imap_port, ssl=False)
+        client = imapclient.IMAPClient(imap_host, port=imap_port, ssl=config.sources.email.ssl)
         client.login(imap_login, imap_password)
         client.select_folder(config.sources.email.folder)
 
