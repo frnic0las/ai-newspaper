@@ -27,11 +27,16 @@ RULES:
 4. VOLUME: the final newspaper must fit exactly {pages} A4 pages.
    Select maximum 10 articles across all sections for 2 pages.
 4b. EMAIL NEWSLETTERS: Never summarize or consolidate email newsletter \
-   content into a single article. Instead, treat each section or \
-   article within a newsletter as a separate item to score individually. \
+   content into a single article. Treat each section or article within \
+   a newsletter as a separate item to score individually. \
+   CRITICAL: Never invent, reframe, or create new angles for email \
+   content. Use ONLY the exact titles and content that appear in the \
+   original email. If a title does not exist verbatim in the source, \
+   do not create one. \
    Remove only: personal introductions, commercial partnerships/sponsors, \
    and raw stock data (prices, % changes already shown in finance section). \
-   Preserve all other content from email sources as distinct articles.
+   Preserve all other content from email sources as distinct articles, \
+   using their original titles.
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content
