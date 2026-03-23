@@ -149,6 +149,20 @@ async def test_raises_after_max_retries(mock_anthropic_cls):
 
 @pytest.mark.asyncio
 @patch("agents.editor.anthropic.Anthropic")
+async def test_strips_markdown_fences(mock_anthropic_cls):
+    mock_client = MagicMock()
+    mock_anthropic_cls.return_value = mock_client
+    fenced = "```json\n" + json.dumps(VALID_RESPONSE) + "\n```"
+    mock_client.messages.create.return_value = _mock_response(fenced)
+
+    result = await edit_content([], {}, _make_config())
+
+    assert result == VALID_RESPONSE
+    assert mock_client.messages.create.call_count == 1
+
+
+@pytest.mark.asyncio
+@patch("agents.editor.anthropic.Anthropic")
 async def test_system_prompt_contains_pages(mock_anthropic_cls):
     mock_client = MagicMock()
     mock_anthropic_cls.return_value = mock_client
