@@ -77,6 +77,20 @@ Use this exact schema:
 MAX_RETRIES = 3
 
 
+def _parse_json(text: str) -> dict:
+    """Strip markdown fences then parse JSON."""
+    text = text.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        # Remove opening fence (```json or ```) and closing fence (```)
+        start = 1
+        end = len(lines)
+        if lines[-1].strip() == "```":
+            end = -1
+        text = "\n".join(lines[start:end])
+    return json.loads(text.strip())
+
+
 async def edit_content(
     raw_content: list[dict],
     finance_data: dict,
@@ -118,7 +132,7 @@ async def edit_content(
                 messages=messages,
             )
             text = response.content[0].text
-            return json.loads(text)
+            return _parse_json(text)
         except json.JSONDecodeError:
             logger.warning("Invalid JSON on attempt %d, retrying", attempt)
             messages = [
