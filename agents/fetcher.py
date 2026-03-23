@@ -278,6 +278,12 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
                     "body_text": body_text,
                 })
 
+                logger.debug(
+                    "[EMAIL BODY PREVIEW] subject=%s | body_start=%s",
+                    subject,
+                    body_text[:2000].replace("\n", " | "),
+                )
+
                 client.add_flags(uid, [imapclient.SEEN])
 
             except Exception:
