@@ -31,6 +31,15 @@ def _fetch_asset(symbol: str, label: str, category: str) -> dict[str, Any]:
         else:
             direction = "flat"
 
+        logger.info(
+            "[FINANCE] %s  prev_close=%10.4f  current=%10.4f  delta=%+.2f%%  direction=%s",
+            f"{label:<12}",
+            previous_close,
+            current_price,
+            delta_pct,
+            direction,
+        )
+
         return {
             "symbol": symbol,
             "label": label,
@@ -41,7 +50,7 @@ def _fetch_asset(symbol: str, label: str, category: str) -> dict[str, Any]:
             "direction": direction,
         }
     except Exception:
-        logger.warning("Failed to fetch data for %s (%s)", label, symbol, exc_info=True)
+        logger.warning("[FINANCE] %s — data unavailable", label)
         return {
             "symbol": symbol,
             "label": label,

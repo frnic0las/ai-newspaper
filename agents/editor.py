@@ -26,6 +26,12 @@ RULES:
    Discard items scoring below 6. Discard items under 3 sentences.
 4. VOLUME: the final newspaper must fit exactly {pages} A4 pages.
    Select maximum 10 articles across all sections for 2 pages.
+4b. EMAIL NEWSLETTERS: Never summarize or consolidate email newsletter \
+   content into a single article. Instead, treat each section or \
+   article within a newsletter as a separate item to score individually. \
+   Remove only: personal introductions, commercial partnerships/sponsors, \
+   and raw stock data (prices, % changes already shown in finance section). \
+   Preserve all other content from email sources as distinct articles.
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content

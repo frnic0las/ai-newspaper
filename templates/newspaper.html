@@ -241,14 +241,33 @@
     letter-spacing: 1.5px;
   }
 
+  .columns-1 {
+    margin-bottom: 8px;
+  }
+
+  .columns-1 .article {
+    width: 100%;
+  }
+
+  .columns-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0 12px;
+    margin-bottom: 8px;
+  }
+
   .columns-3 {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
+    gap: 0 12px;
+    margin-bottom: 8px;
   }
 
+  /* When col-span-2 is first, next items fill remaining column */
   .col-span-2 {
     grid-column: span 2;
+    border-right: 1px solid var(--rule-light);
+    padding-right: 12px;
   }
 
   article.article {
@@ -385,9 +404,43 @@
 <div class="section-rule">
   <span class="section-label">{{ section_name }}</span>
 </div>
-<div class="columns-3">
+
+{% if articles|length == 1 %}
+<div class="columns-1" style="margin-bottom:8px;">
+  <article class="article">
+    <div class="article-kicker">{{ articles[0].source_handle }}</div>
+    <h2 class="article-headline lg">{{ articles[0].headline }}</h2>
+    <p class="article-dek">{{ articles[0].deck }}</p>
+    <div class="article-byline">
+      <span class="source-tag {{ articles[0].source_type }}">
+        {{ articles[0].source_type | upper }}
+      </span>
+    </div>
+    <p class="article-body dropcap">{{ articles[0].summary }}</p>
+  </article>
+</div>
+
+{% elif articles|length == 2 %}
+<div class="columns-2" style="margin-bottom:8px;">
   {% for article in articles %}
-  <article class="article {% if loop.first and loop.length > 1 %}col-span-2{% endif %}">
+  <article class="article">
+    <div class="article-kicker">{{ article.source_handle }}</div>
+    <h2 class="article-headline md">{{ article.headline }}</h2>
+    <p class="article-dek">{{ article.deck }}</p>
+    <div class="article-byline">
+      <span class="source-tag {{ article.source_type }}">
+        {{ article.source_type | upper }}
+      </span>
+    </div>
+    <p class="article-body">{{ article.summary }}</p>
+  </article>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="columns-3" style="margin-bottom:8px;">
+  {% for article in articles %}
+  <article class="article {% if loop.first %}col-span-2{% endif %}">
     <div class="article-kicker">{{ article.source_handle }}</div>
     <h2 class="article-headline {% if loop.first %}lg{% else %}md{% endif %}">
       {{ article.headline }}
@@ -404,6 +457,8 @@
   </article>
   {% endfor %}
 </div>
+{% endif %}
+
 {% endif %}
 {% endfor %}
 

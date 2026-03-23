@@ -27,8 +27,8 @@ def setup_logging(verbose: bool = False) -> None:
 
     log_dir = Path("logs")
     log_dir.mkdir(exist_ok=True)
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    file_handler = logging.FileHandler(log_dir / f"{today}.log", encoding="utf-8")
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
+    file_handler = logging.FileHandler(log_dir / f"{ts}.log", encoding="utf-8")
     file_handler.setFormatter(
         logging.Formatter("%(asctime)s [%(levelname)s] %(name)s — %(message)s")
     )
