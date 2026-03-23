@@ -301,6 +301,13 @@
   /* ── BRÈVES ── */
   .breve {
     padding: 4px 0;
+    border: none;
+  }
+
+  .columns-3 > .breve,
+  .columns-3 > .breve + .breve {
+    border-left: none;
+    padding-left: 0;
   }
 
   .columns-3:has(.breve) {
@@ -433,8 +440,6 @@
 {% set right_articles = articles[1:3] %}
 {% set overflow = articles[3:] %}
 
-{% if loop.index is odd %}
-{# Odd section: lead LEFT, compact RIGHT #}
 <div class="columns-3" style="margin-bottom:8px;">
   <article class="article col-span-2">
     <div class="article-kicker">{{ articles[0].source_handle }}</div>
@@ -458,35 +463,6 @@
     {% endfor %}
   </div>
 </div>
-
-{% else %}
-{# Even section: compact LEFT, lead RIGHT #}
-<div class="columns-3" style="margin-bottom:8px;">
-  <div class="col-right" style="border-right:1px solid var(--rule-light);
-                                 padding-right:var(--col-gap);">
-    {% for article in right_articles %}
-    <div class="article-compact">
-      <div class="article-kicker" style="font-size:6pt;">{{ article.source_handle }}</div>
-      <h3 style="font-family:'Playfair Display',Georgia,serif; font-size:9pt;
-                 font-weight:700; line-height:1.2; margin-bottom:3px; color:var(--ink);">
-        {{ article.headline }}
-      </h3>
-      <p style="font-family:'Playfair Display',Georgia,serif; font-style:italic;
-                font-size:7.5pt; color:var(--ink-light); line-height:1.3;">
-        {{ article.deck }}
-      </p>
-    </div>
-    {% endfor %}
-  </div>
-  <article class="article col-span-2" style="border-left:1px solid var(--rule-light);
-                                              padding-left:var(--col-gap);">
-    <div class="article-kicker">{{ articles[0].source_handle }}</div>
-    <h2 class="article-headline lg">{{ articles[0].headline }}</h2>
-    <p class="article-dek">{{ articles[0].deck }}</p>
-    <p class="article-body dropcap">{{ articles[0].summary }}</p>
-  </article>
-</div>
-{% endif %}
 
 {# Overflow rows #}
 {% if overflow %}
