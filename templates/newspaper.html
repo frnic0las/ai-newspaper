@@ -16,7 +16,7 @@
 
   @page {
     size: A4;
-    margin: 8mm 10mm;
+    margin: 6mm 8mm;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -29,7 +29,7 @@
     background: var(--bg);
     max-width: 210mm;
     margin: 0 auto;
-    padding: 8mm 10mm;
+    padding: 6mm 8mm;
   }
 
   .font-sans {
@@ -92,14 +92,12 @@
   }
 
   .finance-grid {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 22% 26% 28% 24%;
+    gap: 0;
   }
 
   .finance-category {
-    flex: 1;
-    min-width: 100px;
   }
 
   .finance-cat-title {
@@ -124,18 +122,21 @@
   .fin-name {
     font-weight: 600;
     flex: 1;
+    white-space: nowrap;
   }
 
   .fin-price {
     text-align: right;
     min-width: 55px;
     color: var(--ink-light);
+    white-space: nowrap;
   }
 
   .fin-delta {
     text-align: right;
     min-width: 50px;
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .fin-delta.up { color: #1a7a2f; }
@@ -339,6 +340,12 @@
   .col-right {
     display: flex;
     flex-direction: column;
+  }
+
+  @media print {
+    .masthead-title {
+      font-size: 42pt;
+    }
   }
 </style>
 </head>
