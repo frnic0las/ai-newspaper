@@ -181,6 +181,19 @@ async def fetch_bluesky(config: Config) -> list[dict[str, Any]]:
     return results
 
 
+def _clean_quoted_text(text: str) -> str:
+    """Remove email quote markers (>) and clean up whitespace."""
+    lines = text.splitlines()
+    cleaned = []
+    for line in lines:
+        # Strip leading > markers (with optional space)
+        stripped = line.lstrip()
+        while stripped.startswith(">"):
+            stripped = stripped[1:].lstrip()
+        cleaned.append(stripped)
+    return "\n".join(cleaned).strip()
+
+
 def _extract_body(raw_message_bytes: bytes) -> str:
     """Parse MIME email and extract plain text body."""
     msg = email_lib.message_from_bytes(
@@ -310,6 +323,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
 
                 # Body — proper MIME parsing with base64 decoding
                 body_text = _extract_body(raw_bytes)
+                body_text = _clean_quoted_text(body_text)
                 body_text = body_text[:15000]
 
                 results.append({

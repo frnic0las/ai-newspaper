@@ -141,6 +141,40 @@ async def test_dry_run_skips_pdf_and_print():
 
 
 @pytest.mark.asyncio
+async def test_verbatim_items_bypass_editor():
+    verbatim_item = {
+        "source_type": "email",
+        "verbatim": True,
+        "sender": "news@test.com",
+        "subject": "Newsletter Title",
+        "date": "2026-03-23",
+        "body_text": "Full newsletter body content.",
+    }
+    non_verbatim_item = {"title": "Regular article", "source_type": "substack"}
+
+    mock_edit = AsyncMock(return_value=MINIMAL_EDITOR_OUTPUT)
+    stack, mocks = _patch_all(overrides={
+        "fetch_substack": MagicMock(return_value=[non_verbatim_item]),
+        "fetch_bluesky": AsyncMock(return_value=[]),
+        "fetch_email": MagicMock(return_value=[verbatim_item]),
+        "edit_content": mock_edit,
+    })
+    with stack:
+        result = await run_pipeline(_make_config(), dry_run=True)
+
+    assert result is True
+    # edit_content should receive only the non-verbatim item
+    call_args = mock_edit.call_args[0]
+    assert len(call_args[0]) == 1
+    assert call_args[0][0] == non_verbatim_item
+    # render_newspaper should receive sections with Newsletter key
+    render_call_args = mocks["render_newspaper"].call_args[0]
+    editor_output = render_call_args[0]
+    assert "Newsletter" in editor_output["sections"]
+    assert editor_output["sections"]["Newsletter"][0]["headline"] == "Newsletter Title"
+
+
+@pytest.mark.asyncio
 async def test_non_dry_run_calls_pdf_and_print():
     stack, mocks = _patch_all()
     with stack:
