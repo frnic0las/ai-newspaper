@@ -51,6 +51,11 @@ def main() -> None:
         help="Run daily at the time configured in config.yaml (weekdays only)",
     )
     parser.add_argument(
+        "--pdf-only",
+        action="store_true",
+        help="Generate PDF but do not send to printer",
+    )
+    parser.add_argument(
         "--verbose",
         "-v",
         action="store_true",
@@ -82,7 +87,7 @@ def main() -> None:
 
         def job() -> None:
             log.info("Scheduler triggered — starting pipeline")
-            success = asyncio.run(run_pipeline(config, dry_run=args.dry_run))
+            success = asyncio.run(run_pipeline(config, dry_run=args.dry_run, pdf_only=args.pdf_only))
             if not success:
                 log.error("Pipeline failed — check logs for details")
 
@@ -103,7 +108,7 @@ def main() -> None:
             log.info("Scheduler stopped")
     else:
         log.info("Starting pipeline (one-shot)")
-        success = asyncio.run(run_pipeline(config, dry_run=args.dry_run))
+        success = asyncio.run(run_pipeline(config, dry_run=args.dry_run, pdf_only=args.pdf_only))
         sys.exit(0 if success else 1)
 
 
