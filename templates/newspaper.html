@@ -44,26 +44,12 @@
     margin-bottom: 8px;
   }
 
-  .masthead-vol {
-    font-family: "Helvetica Neue", "Arial", sans-serif;
-    font-size: 7pt;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--ink-faint);
-  }
-
   .masthead-title {
     font-size: 28pt;
     font-weight: 700;
     letter-spacing: 1px;
     line-height: 1.1;
     margin: 2px 0;
-  }
-
-  .masthead-tagline {
-    font-size: 7.5pt;
-    font-style: italic;
-    color: var(--ink-light);
   }
 
   .masthead-date {
@@ -217,12 +203,17 @@
   .source-tag.email { background: #ffffff; color: #1a6b2a; }
 
   /* ── EDITION NOTE ── */
-  .edition-note {
-    font-size: 7pt;
-    color: var(--ink-faint);
+  .edition-summary {
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 6px 8px;
+    margin: 6px 0 8px;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 8pt;
     font-style: italic;
-    text-align: right;
-    margin-bottom: 4px;
+    color: var(--ink-light);
+    line-height: 1.5;
+    text-align: left;
   }
 
   /* ── SECTIONS ── */
@@ -254,6 +245,7 @@
     grid-template-columns: repeat(2, 1fr);
     gap: 0 12px;
     margin-bottom: 8px;
+    align-items: start;
   }
 
   .columns-3 {
@@ -261,6 +253,7 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 0 12px;
     margin-bottom: 8px;
+    align-items: start;
   }
 
   /* When col-span-2 is first, next items fill remaining column */
@@ -341,10 +334,8 @@
 
 <!-- ── MASTHEAD ── -->
 <header class="masthead">
-  <div class="masthead-vol">Vol. I · No. {{ edition_number }}</div>
-  <div class="masthead-title">The Morning Proof</div>
-  <div class="masthead-tagline">Your trusted sources, distilled before breakfast</div>
-  <div class="masthead-date">{{ date }}</div>
+  <h1 class="masthead-title font-master">The Morning Proof</h1>
+  <p class="masthead-date font-sans">{{ date | upper }}</p>
 </header>
 
 <!-- ── FINANCE ── -->
@@ -394,8 +385,8 @@
 </div>
 
 <!-- ── EDITION NOTE ── -->
-<div class="edition-note font-sans" style="font-size:7pt; color:var(--ink-faint); font-style:italic; text-align:right; margin-bottom:4px;">
-  ✦ {{ edition_note }}
+<div class="edition-summary">
+  <p>{{ edition_note }}</p>
 </div>
 
 <!-- ── ARTICLE SECTIONS ── -->
@@ -460,21 +451,51 @@
   {% endif %}
 </div>
 
-{# Overflow rows: remaining articles in groups of 3 #}
+{# Overflow rows: remaining articles with smart column count #}
 {% if articles|length > 2 %}
-<div class="columns-3" style="margin-bottom:8px;">
-  {% for article in articles[2:] %}
-  <article class="article">
-    <div class="article-kicker">{{ article.source_handle }}</div>
-    <h2 class="article-headline sm">{{ article.headline }}</h2>
-    <p class="article-dek">{{ article.deck }}</p>
-    <div class="article-byline">
-      <span class="source-tag {{ article.source_type }}">{{ article.source_type | upper }}</span>
-    </div>
-    <p class="article-body">{{ article.summary }}</p>
-  </article>
-  {% endfor %}
-</div>
+  {% set overflow = articles[2:] %}
+  {% set oc = overflow|length %}
+  {% if oc == 1 %}
+  <div style="margin-bottom:8px;">
+    <article class="article">
+      <div class="article-kicker">{{ overflow[0].source_handle }}</div>
+      <h2 class="article-headline sm">{{ overflow[0].headline }}</h2>
+      <p class="article-dek">{{ overflow[0].deck }}</p>
+      <div class="article-byline">
+        <span class="source-tag {{ overflow[0].source_type }}">{{ overflow[0].source_type | upper }}</span>
+      </div>
+      <p class="article-body">{{ overflow[0].summary }}</p>
+    </article>
+  </div>
+  {% elif oc == 2 %}
+  <div class="columns-2" style="margin-bottom:8px;">
+    {% for article in overflow %}
+    <article class="article">
+      <div class="article-kicker">{{ article.source_handle }}</div>
+      <h2 class="article-headline sm">{{ article.headline }}</h2>
+      <p class="article-dek">{{ article.deck }}</p>
+      <div class="article-byline">
+        <span class="source-tag {{ article.source_type }}">{{ article.source_type | upper }}</span>
+      </div>
+      <p class="article-body">{{ article.summary }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="columns-3" style="margin-bottom:8px;">
+    {% for article in overflow %}
+    <article class="article">
+      <div class="article-kicker">{{ article.source_handle }}</div>
+      <h2 class="article-headline sm">{{ article.headline }}</h2>
+      <p class="article-dek">{{ article.deck }}</p>
+      <div class="article-byline">
+        <span class="source-tag {{ article.source_type }}">{{ article.source_type | upper }}</span>
+      </div>
+      <p class="article-body">{{ article.summary }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
 {% endif %}
 {% endif %}
 
@@ -484,7 +505,6 @@
 <!-- ── FOOTER ── -->
 <footer class="footer">
   <span>The Morning Proof — Généré {{ generated_at }}</span>
-  <span>Page 1 sur {{ config_pages }}</span>
 </footer>
 
 </body>

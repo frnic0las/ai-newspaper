@@ -21,7 +21,7 @@ SAMPLE_CONFIG = {
         "bluesky": [{"handle": "@test.bsky.social"}],
         "twitter": [{"handle": "@testuser"}],
         "substack": [{"url": "https://test.substack.com/feed"}],
-        "email": {"imap_host": "localhost", "imap_port": 993, "ssl": True, "folder": "Newspaper"},
+        "email": {"imap_host": "localhost", "imap_port": 993, "ssl": True, "folder": "Newspaper", "verbatim": True},
     },
     "finance": {
         "assets": [
@@ -57,6 +57,7 @@ def test_get_config_loads_correctly(config_file):
     assert cfg.sources.email.imap_port == 993
     assert cfg.sources.email.ssl is True
     assert cfg.sources.email.folder == "Newspaper"
+    assert cfg.sources.email.verbatim is True
 
 
 @patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test-key"}, clear=False)

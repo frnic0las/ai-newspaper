@@ -129,8 +129,6 @@ def test_edition_number_increments(mock_locale, tmp_path):
         render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
 
     assert edition_file.read_text() == "6"
-    html = (output / "latest.html").read_text()
-    assert "No. 6" in html
 
 
 @patch("agents.renderer._set_french_locale")
@@ -148,8 +146,6 @@ def test_edition_number_starts_at_1(mock_locale, tmp_path):
         render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
 
     assert edition_file.read_text() == "1"
-    html = (output / "latest.html").read_text()
-    assert "No. 1" in html
 
 
 @patch("agents.renderer._set_french_locale")
@@ -175,8 +171,8 @@ def test_template_variables_injected(mock_locale, tmp_path):
     assert "Article tech important" in html
     # Edition note
     assert "Une édition riche" in html
-    # Footer page count
-    assert "Page 1 sur 2" in html
+    # Footer
+    assert "The Morning Proof" in html
 
 
 @patch("agents.renderer._set_french_locale")

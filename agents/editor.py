@@ -29,17 +29,24 @@ RULES:
    Prefer longer summaries (6-8 sentences) for must-reads and lead articles. \
    Short articles (Brèves) should be 3-4 sentences minimum. \
    Never truncate content to fit — expand summaries if needed to fill pages.
-4b. EMAIL NEWSLETTERS: Never summarize or consolidate email newsletter \
-   content into a single article. Treat each section or article within \
-   a newsletter as a separate item to score individually. \
-   CRITICAL: Never invent, reframe, or create new angles for email \
-   content. Use ONLY the exact titles and content that appear in the \
-   original email. If a title does not exist verbatim in the source, \
-   do not create one. \
-   Remove only: personal introductions, commercial partnerships/sponsors, \
-   and raw stock data (prices, % changes already shown in finance section). \
-   Preserve all other content from email sources as distinct articles, \
-   using their original titles.
+4b. EMAIL NEWSLETTERS: \
+   For each email item, check the "verbatim" field. \
+   \
+   If verbatim=true: \
+   - Extract EACH distinct article/section as a SEPARATE item \
+   - The headline MUST be the exact original title, word for word \
+   - The summary MUST be the exact original body text, word for word. \
+     No trimming, no rephrasing, no summarizing whatsoever. \
+   - Do NOT score below 6 — include ALL articles regardless of score \
+   - Remove ONLY: \
+     (a) Personal greeting/introduction paragraph \
+     (b) Sections marked as sponsored, partenariat, collaboration \
+         commerciale, or publi-rédactionnel \
+     (c) Raw price tables or cours de bourse sections \
+   \
+   If verbatim=false: \
+   - Treat as a regular source item — apply normal scoring rules \
+   - Still extract each section as a separate item
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content

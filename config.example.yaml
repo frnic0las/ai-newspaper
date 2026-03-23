@@ -25,6 +25,7 @@ sources:
     imap_port: 993
     ssl: true
     folder: "Newspaper"
+    verbatim: true   # Reproduce email content word for word
 
 finance:
   assets:
