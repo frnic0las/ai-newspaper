@@ -1,11 +1,14 @@
 # Instructions for Claude Code
 
-## Git workflow — MANDATORY
-- NEVER commit directly to main
+## Git workflow — MANDATORY, NO EXCEPTIONS
+
+- NEVER commit directly to main — not even for typos, chore, or 1-line fixes
 - ALWAYS create a branch before any work: `git checkout -b feat/issue-N`
+  or `git checkout -b fix/short-description` for untracked fixes
 - ALWAYS open a PR when done: `gh pr create` with a clear description
 - NEVER merge the PR yourself — wait for review
 - NEVER use `git push --force`
+- The only commits allowed on main are merge commits from approved PRs
 
 ## Python environment
 - ALWAYS use the existing .venv: `source .venv/bin/activate`
