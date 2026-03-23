@@ -1,3 +1,5 @@
+# MCPClient is kept for potential future MCP integrations.
+# Bluesky now uses the atproto SDK directly (see fetcher.py).
 """Lightweight MCP subprocess client using JSON-RPC over stdin/stdout."""
 
 from __future__ import annotations

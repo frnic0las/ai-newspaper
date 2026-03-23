@@ -13,9 +13,9 @@ from typing import Any
 
 import feedparser
 import imapclient
+from atproto import Client as BlueskyClient
 
 from agents.config import Config
-from agents.mcp_client import MCPClient
 
 logger = logging.getLogger(__name__)
 
@@ -105,92 +105,76 @@ def fetch_substack(config: Config) -> list[dict[str, Any]]:
     return results
 
 
-def _parse_bluesky_post(
-    post: dict[str, Any],
-    handle: str,
-    cutoff: datetime,
-) -> dict[str, Any] | None:
-    """Parse a single Bluesky post, returning None if it should be filtered."""
-    # Filter reposts
-    reason = post.get("reason", {})
-    if reason and "repost" in reason.get("$type", "").lower():
-        return None
-
-    record = post.get("post", {}).get("record", {})
-    created_str = record.get("createdAt", "")
-
-    # Parse created_at
-    try:
-        created_at = datetime.fromisoformat(created_str.replace("Z", "+00:00"))
-    except (ValueError, AttributeError):
-        return None
-
-    if created_at < cutoff:
-        return None
-
-    post_data = post.get("post", {})
-
-    # Filter replies with < 50 likes
-    if post.get("reply") is not None:
-        like_count = post_data.get("likeCount", 0)
-        if like_count < 50:
-            return None
-
-    # Build URL from post URI: at://did/app.bsky.feed.post/rkey
-    uri = post_data.get("uri", "")
-    rkey = uri.rsplit("/", 1)[-1] if "/" in uri else ""
-    url = f"https://bsky.app/profile/{handle}/post/{rkey}"
-
-    return {
-        "source_type": "bluesky",
-        "handle": handle,
-        "text": record.get("text", ""),
-        "url": url,
-        "created_at": created_at.isoformat(),
-        "like_count": post_data.get("likeCount", 0),
-        "repost_count": post_data.get("repostCount", 0),
-    }
-
-
 async def fetch_bluesky(config: Config) -> list[dict[str, Any]]:
-    """Fetch posts from Bluesky handles via the bsky-mcp-server MCP server."""
-    cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=24)
-    results: list[dict[str, Any]] = []
+    """Fetch posts from Bluesky handles via the atproto SDK."""
+    identifier = os.environ.get("BLUESKY_IDENTIFIER", "")
+    password = os.environ.get("BLUESKY_APP_PASSWORD", "")
 
-    mcp_env = {
-        **os.environ,
-        "BLUESKY_IDENTIFIER": os.environ.get("BLUESKY_IDENTIFIER", ""),
-        "BLUESKY_APP_PASSWORD": os.environ.get("BLUESKY_APP_PASSWORD", ""),
-    }
+    if not identifier or not password:
+        logger.warning("Bluesky credentials not configured — skipping")
+        return []
+
+    results: list[dict[str, Any]] = []
+    cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=24)
 
     try:
-        async with MCPClient(
-            command=["npx", "--prefer-offline", "@brianellin/bsky-mcp-server"],
-            env=mcp_env,
-        ) as client:
-            for source in config.sources.bluesky:
-                handle = source.get("handle", "")
-                if not handle:
+        client = BlueskyClient()
+        client.login(identifier, password)
+    except Exception:
+        logger.error("Bluesky login failed", exc_info=True)
+        return []
+
+    for source in config.sources.bluesky:
+        handle = source.get("handle", "")
+        if not handle:
+            continue
+
+        try:
+            feed = client.get_author_feed(actor=handle, limit=50)
+            for item in feed.feed:
+                post = item.post
+
+                # Skip reposts
+                if hasattr(item, "reason") and item.reason is not None:
                     continue
 
+                # Parse created_at
                 try:
-                    response = await client.call_tool(
-                        "get-author-feed",
-                        {"actor": handle, "limit": 50},
+                    created_at = datetime.fromisoformat(
+                        post.record.created_at.replace("Z", "+00:00")
                     )
-                    feed = response.get("feed", [])
-                    for post in feed:
-                        parsed = _parse_bluesky_post(post, handle, cutoff)
-                        if parsed is not None:
-                            results.append(parsed)
-                except Exception:
-                    logger.warning(
-                        "Failed to fetch Bluesky feed for %s", handle, exc_info=True
-                    )
+                except (ValueError, AttributeError):
                     continue
-    except Exception:
-        logger.error("MCP server unavailable", exc_info=True)
-        return []
+
+                if created_at < cutoff:
+                    continue
+
+                # Skip replies with < 50 likes
+                is_reply = (
+                    hasattr(post.record, "reply") and post.record.reply is not None
+                )
+                like_count = post.like_count or 0
+                if is_reply and like_count < 50:
+                    continue
+
+                # Build bsky.app URL from URI
+                rkey = post.uri.rsplit("/", 1)[-1]
+                url = f"https://bsky.app/profile/{handle}/post/{rkey}"
+
+                results.append({
+                    "source_type": "bluesky",
+                    "handle": handle,
+                    "text": post.record.text,
+                    "url": url,
+                    "created_at": created_at.isoformat(),
+                    "like_count": like_count,
+                    "repost_count": post.repost_count or 0,
+                })
+        except Exception:
+            logger.warning(
+                "Failed to fetch Bluesky feed for %s", handle, exc_info=True
+            )
+            continue
 
     return results
 
