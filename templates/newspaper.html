@@ -312,16 +312,19 @@
     margin-bottom: 3px;
   }
 
-  /* ── FOOTER ── */
-  .footer {
-    border-top: 2px solid var(--rule);
-    margin-top: 10px;
-    padding-top: 4px;
+  /* ── COMPACT SIDEBAR ── */
+  .article-compact {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 0.5px solid var(--rule-light);
+  }
+  .article-compact:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+  }
+  .col-right {
     display: flex;
-    justify-content: space-between;
-    font-family: "Helvetica Neue", "Arial", sans-serif;
-    font-size: 6.5pt;
-    color: var(--ink-faint);
+    flex-direction: column;
   }
 </style>
 </head>
@@ -427,33 +430,45 @@
 </div>
 
 {% else %}
-{# Lead row: col-span-2 + first secondary article #}
+{# Lead row: col-span-2 lead + right column with stacked compact articles #}
+{% set right_articles = articles[1:4] %}
+{% set overflow = articles[4:] %}
+
 <div class="columns-3" style="margin-bottom:8px;">
+  {# Lead article — left 2/3 #}
   <article class="article col-span-2">
     <div class="article-kicker">{{ articles[0].source_handle }}</div>
     <h2 class="article-headline lg">{{ articles[0].headline }}</h2>
     <p class="article-dek">{{ articles[0].deck }}</p>
     <p class="article-body dropcap">{{ articles[0].summary }}</p>
   </article>
-  {% if articles|length > 1 %}
-  <article class="article">
-    <div class="article-kicker">{{ articles[1].source_handle }}</div>
-    <h2 class="article-headline sm">{{ articles[1].headline }}</h2>
-    <p class="article-dek">{{ articles[1].deck }}</p>
-    <p class="article-body">{{ articles[1].summary }}</p>
-  </article>
-  {% endif %}
+
+  {# Right column — 1/3, stacked compact articles #}
+  <div class="col-right">
+    {% for article in right_articles %}
+    <div class="article-compact">
+      <div class="article-kicker" style="font-size:6pt;">{{ article.source_handle }}</div>
+      <h3 style="font-family:'Playfair Display',Georgia,serif; font-size:9pt;
+                 font-weight:700; line-height:1.2; margin-bottom:3px; color:var(--ink);">
+        {{ article.headline }}
+      </h3>
+      <p style="font-family:'Playfair Display',Georgia,serif; font-style:italic;
+                font-size:7.5pt; color:var(--ink-light); line-height:1.3;">
+        {{ article.deck }}
+      </p>
+    </div>
+    {% endfor %}
+  </div>
 </div>
 
-{# Overflow rows: remaining articles with smart column count #}
-{% if articles|length > 2 %}
-  {% set overflow = articles[2:] %}
+{# Overflow rows #}
+{% if overflow %}
   {% set oc = overflow|length %}
   {% if oc == 1 %}
   <div style="margin-bottom:8px;">
     <article class="article">
       <div class="article-kicker">{{ overflow[0].source_handle }}</div>
-      <h2 class="article-headline sm">{{ overflow[0].headline }}</h2>
+      <h2 class="article-headline md">{{ overflow[0].headline }}</h2>
       <p class="article-dek">{{ overflow[0].deck }}</p>
       <p class="article-body">{{ overflow[0].summary }}</p>
     </article>
@@ -487,11 +502,6 @@
 
 {% endif %}
 {% endfor %}
-
-<!-- ── FOOTER ── -->
-<footer class="footer">
-  <span>The Morning Proof — Généré {{ generated_at }}</span>
-</footer>
 
 </body>
 </html>
