@@ -24,14 +24,22 @@ RULES:
    Merge complementary angles into one article when relevant.
 3. SCORING: score each item 1-10 on: depth, originality, substance.
    Discard items scoring below 6. Discard items under 3 sentences.
-4. VOLUME: the final newspaper must fit exactly {pages} A4 pages.
-   Select maximum 10 articles across all sections for 2 pages.
+4. VOLUME: the final newspaper must fill between 1.5 and {pages} A4 pages \
+   when printed. For {pages}=2, select 12-15 articles minimum. \
+   Prefer longer summaries (6-8 sentences) for must-reads and lead articles. \
+   Short articles (Brèves) should be 3-4 sentences minimum. \
+   Never truncate content to fit — expand summaries if needed to fill pages.
 4b. EMAIL NEWSLETTERS: Never summarize or consolidate email newsletter \
-   content into a single article. Instead, treat each section or \
-   article within a newsletter as a separate item to score individually. \
+   content into a single article. Treat each section or article within \
+   a newsletter as a separate item to score individually. \
+   CRITICAL: Never invent, reframe, or create new angles for email \
+   content. Use ONLY the exact titles and content that appear in the \
+   original email. If a title does not exist verbatim in the source, \
+   do not create one. \
    Remove only: personal introductions, commercial partnerships/sponsors, \
    and raw stock data (prices, % changes already shown in finance section). \
-   Preserve all other content from email sources as distinct articles.
+   Preserve all other content from email sources as distinct articles, \
+   using their original titles.
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content

@@ -436,6 +436,7 @@
 </div>
 
 {% else %}
+{# Lead row: col-span-2 + first secondary article #}
 <div class="columns-3" style="margin-bottom:8px;">
   <article class="article col-span-2">
     <div class="article-kicker">{{ articles[0].source_handle }}</div>
@@ -446,7 +447,23 @@
     </div>
     <p class="article-body dropcap">{{ articles[0].summary }}</p>
   </article>
-  {% for article in articles[1:] %}
+  {% if articles|length > 1 %}
+  <article class="article">
+    <div class="article-kicker">{{ articles[1].source_handle }}</div>
+    <h2 class="article-headline sm">{{ articles[1].headline }}</h2>
+    <p class="article-dek">{{ articles[1].deck }}</p>
+    <div class="article-byline">
+      <span class="source-tag {{ articles[1].source_type }}">{{ articles[1].source_type | upper }}</span>
+    </div>
+    <p class="article-body">{{ articles[1].summary }}</p>
+  </article>
+  {% endif %}
+</div>
+
+{# Overflow rows: remaining articles in groups of 3 #}
+{% if articles|length > 2 %}
+<div class="columns-3" style="margin-bottom:8px;">
+  {% for article in articles[2:] %}
   <article class="article">
     <div class="article-kicker">{{ article.source_handle }}</div>
     <h2 class="article-headline sm">{{ article.headline }}</h2>
@@ -458,6 +475,7 @@
   </article>
   {% endfor %}
 </div>
+{% endif %}
 {% endif %}
 
 {% endif %}
