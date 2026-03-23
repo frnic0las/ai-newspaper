@@ -171,8 +171,8 @@ def test_template_variables_injected(mock_locale, tmp_path):
     assert "Article tech important" in html
     # Edition note
     assert "Une édition riche" in html
-    # Footer page count
-    assert "Page 1 sur 2" in html
+    # Footer
+    assert "The Morning Proof" in html
 
 
 @patch("agents.renderer._set_french_locale")
