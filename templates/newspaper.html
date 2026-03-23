@@ -16,7 +16,7 @@
 
   @page {
     size: A4;
-    margin: 12mm 14mm;
+    margin: 8mm 10mm;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -29,7 +29,7 @@
     background: var(--bg);
     max-width: 210mm;
     margin: 0 auto;
-    padding: 12mm 14mm;
+    padding: 8mm 10mm;
   }
 
   .font-sans {
@@ -67,6 +67,8 @@
     padding: 6px 8px;
     margin-bottom: 8px;
     background: #ffffff;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .finance-header {
@@ -145,6 +147,8 @@
     border: 2px solid var(--rule);
     padding: 6px 8px;
     margin-bottom: 6px;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .must-read-header {
@@ -214,6 +218,8 @@
     margin-top: 6px;
     margin-bottom: 6px;
     padding-top: 2px;
+    page-break-after: avoid;
+    break-after: avoid;
   }
 
   .section-label {
@@ -230,6 +236,8 @@
     gap: 0 12px;
     margin-bottom: 8px;
     align-items: start;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .columns-3 {
@@ -238,6 +246,8 @@
     gap: 0 12px;
     margin-bottom: 8px;
     align-items: start;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   /* When col-span-2 is first, next items fill remaining column */
@@ -251,6 +261,8 @@
     border-left: 1px solid var(--rule-light);
     padding-left: 8px;
     padding-bottom: 6px;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   article.article:first-child {
@@ -296,6 +308,8 @@
   .breve {
     padding: 4px 0;
     border: none;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .columns-3 > .breve,
