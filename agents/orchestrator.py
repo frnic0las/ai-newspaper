@@ -80,7 +80,7 @@ async def run_pipeline(config: Config, dry_run: bool = False) -> bool:
                 verbatim_articles.append({
                     "headline": item["subject"],
                     "deck": "",
-                    "summary": item["body_text"][:800],
+                    "summary": item["body_text"],
                     "source_type": "email",
                     "source_handle": item.get("sender", "Email"),
                     "score": 10,
