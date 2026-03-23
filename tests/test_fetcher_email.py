@@ -110,7 +110,7 @@ class TestValidEmail:
 
     @patch.dict(os.environ, ENV, clear=False)
     def test_body_html_stripped_and_truncated(self):
-        html_body = b"<p>Hello <b>world</b></p>" + b"A" * 5000
+        html_body = b"<p>Hello <b>world</b></p>" + b"A" * 20000
         messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": html_body}}
         client = _mock_imap_client(messages)
 
@@ -119,7 +119,18 @@ class TestValidEmail:
 
         assert "<p>" not in result[0]["body_text"]
         assert "<b>" not in result[0]["body_text"]
-        assert len(result[0]["body_text"]) <= 3000
+        assert len(result[0]["body_text"]) <= 15000
+
+    @patch.dict(os.environ, ENV, clear=False)
+    def test_body_truncated_at_15000_chars(self):
+        long_body = b"A" * 30000
+        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": long_body}}
+        client = _mock_imap_client(messages)
+
+        with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
+            result = fetch_email(_make_config())
+
+        assert len(result[0]["body_text"]) == 15000
 
     @patch.dict(os.environ, ENV, clear=False)
     def test_messages_marked_as_seen(self):

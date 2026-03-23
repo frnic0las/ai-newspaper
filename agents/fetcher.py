@@ -267,7 +267,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
                     body_text = body_raw.decode("utf-8", errors="replace")
                 else:
                     body_text = str(body_raw)
-                body_text = _strip_html(body_text)[:3000]
+                body_text = _strip_html(body_text)[:15000]
 
                 results.append({
                     "source_type": "email",
