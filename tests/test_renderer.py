@@ -136,7 +136,7 @@ def test_template_variables_injected(mock_locale, tmp_path):
     # Edition note
     assert "Une édition riche" in html
     # Masthead
-    assert "The Morning Proof" in html
+    assert "La Crème de l'Info" in html
 
 
 @patch("agents.renderer._set_french_locale")
