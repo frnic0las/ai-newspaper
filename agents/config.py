@@ -42,6 +42,7 @@ class SourcesConfig:
 class PrinterConfig:
     name: str = "My_Printer"
     copies: int = 1
+    duplex: bool = False
 
 
 @dataclass
@@ -111,6 +112,7 @@ def get_config(path: str = "config.yaml") -> Config:
     printer = PrinterConfig(
         name=printer_raw.get("name", "My_Printer"),
         copies=printer_raw.get("copies", 1),
+        duplex=printer_raw.get("duplex", False),
     )
 
     # Create directories

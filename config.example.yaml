@@ -42,3 +42,4 @@ finance:
 printer:
   name: "My_Printer"
   copies: 1
+  duplex: true

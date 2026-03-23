@@ -21,8 +21,8 @@ sys.modules.setdefault("weasyprint", _fake_weasyprint)
 from agents.renderer import html_to_pdf, print_pdf  # noqa: E402
 
 
-def _make_config() -> Config:
-    return Config(printer=PrinterConfig(name="My_Printer", copies=1))
+def _make_config(duplex: bool = True) -> Config:
+    return Config(printer=PrinterConfig(name="My_Printer", copies=1, duplex=duplex))
 
 
 @patch("agents.renderer.shutil.copy2")
@@ -92,6 +92,19 @@ def test_html_to_pdf_reraises_on_error(tmp_path):
 def test_print_pdf_calls_correct_command(mock_run):
     pdf = Path("output/latest.pdf")
     print_pdf(pdf, _make_config())
+
+    mock_run.assert_called_once_with(
+        ["lp", "-d", "My_Printer", "-n", "1", "-o", "sides=two-sided-long-edge", "output/latest.pdf"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+@patch("agents.renderer.subprocess.run")
+def test_print_pdf_no_duplex(mock_run):
+    pdf = Path("output/latest.pdf")
+    print_pdf(pdf, _make_config(duplex=False))
 
     mock_run.assert_called_once_with(
         ["lp", "-d", "My_Printer", "-n", "1", "output/latest.pdf"],
