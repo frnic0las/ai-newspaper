@@ -45,8 +45,9 @@ def _parse_published(entry: Any) -> datetime | None:
 
 
 def fetch_substack(config: Config) -> list[dict[str, Any]]:
-    """Fetch Substack articles published in the last 24h from RSS feeds."""
-    cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=24)
+    """Fetch Substack articles published since noon yesterday."""
+    now = datetime.now(tz=timezone.utc)
+    cutoff = now.replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=1)
     seen_urls: set[str] = set()
     results: list[dict[str, Any]] = []
 
@@ -117,7 +118,8 @@ async def fetch_bluesky(config: Config) -> list[dict[str, Any]]:
         return []
 
     results: list[dict[str, Any]] = []
-    cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=24)
+    now = datetime.now(tz=timezone.utc)
+    cutoff = now.replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=1)
 
     try:
         client = BlueskyClient()
@@ -282,7 +284,9 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
         logger.error("IMAP_LOGIN or IMAP_PASSWORD not set in environment")
         return []
 
-    since_date = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%d-%b-%Y")
+    now = datetime.now(timezone.utc)
+    cutoff = now.replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=1)
+    since_date = cutoff.strftime("%d-%b-%Y")
     results: list[dict[str, Any]] = []
     client: imapclient.IMAPClient | None = None
 
