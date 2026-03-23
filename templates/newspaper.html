@@ -29,7 +29,7 @@
     background: var(--bg);
     max-width: 210mm;
     margin: 0 auto;
-    padding: 6mm 8mm;
+    padding: 4mm 6mm;  /* screen only, @page overrides for print */
   }
 
   .font-sans {
@@ -343,6 +343,10 @@
   }
 
   @media print {
+    body {
+      padding: 0;
+      margin: 0;
+    }
     .masthead-title {
       font-size: 42pt;
     }
