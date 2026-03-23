@@ -61,34 +61,7 @@ async def run_pipeline(config: Config, dry_run: bool = False) -> bool:
 
         # STEP 3 — EDIT
         t0 = time.monotonic()
-
-        # Split verbatim email items from editable content
-        verbatim_items = [i for i in raw_content if i.get("verbatim")]
-        editable_items = [i for i in raw_content if not i.get("verbatim")]
-
-        if verbatim_items:
-            logger.info(
-                "Bypassing editor for %d verbatim email items", len(verbatim_items)
-            )
-
-        editor_output = await edit_content(editable_items, finance_data, config)
-
-        # Add verbatim email items as a dedicated section
-        if verbatim_items:
-            verbatim_articles = []
-            for item in verbatim_items:
-                verbatim_articles.append({
-                    "headline": item["subject"],
-                    "deck": "",
-                    "summary": item["body_text"],
-                    "source_type": "email",
-                    "source_handle": item.get("sender", "Email"),
-                    "score": 10,
-                })
-            sections = {"Newsletter": verbatim_articles}
-            sections.update(editor_output["sections"])
-            editor_output["sections"] = sections
-
+        editor_output = await edit_content(raw_content, finance_data, config)
         total = len(editor_output["must_reads"]) + sum(
             len(v) for v in editor_output["sections"].values()
         )
