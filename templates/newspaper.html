@@ -93,18 +93,17 @@
 
   .finance-grid {
     display: grid;
-    grid-template-columns: 22% 26% 28% 24%;
-    gap: 0 8px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
   }
 
   .finance-category {
-    border-right: 1px solid var(--rule-light);
-    padding: 4px 4px;
+    padding: 4px 6px;
+    border-right: none;
   }
 
   .finance-category:last-child {
     border-right: none;
-    padding-right: 0;
   }
 
   .finance-cat-title {
