@@ -30,23 +30,15 @@ RULES:
    Short articles (Brèves) should be 3-4 sentences minimum. \
    Never truncate content to fit — expand summaries if needed to fill pages.
 4b. EMAIL NEWSLETTERS: \
-   For each email item, check the "verbatim" field. \
-   \
-   If verbatim=true: \
-   - Extract EACH distinct article/section as a SEPARATE item \
-   - The headline MUST be the exact original title, word for word \
-   - The summary MUST be the exact original body text, word for word. \
-     No trimming, no rephrasing, no summarizing whatsoever. \
-   - Do NOT score below 6 — include ALL articles regardless of score \
-   - Remove ONLY: \
-     (a) Personal greeting/introduction paragraph \
-     (b) Sections marked as sponsored, partenariat, collaboration \
-         commerciale, or publi-rédactionnel \
-     (c) Raw price tables or cours de bourse sections \
-   \
-   If verbatim=false: \
-   - Treat as a regular source item — apply normal scoring rules \
-   - Still extract each section as a separate item
+   Email items contain newsletter content. For each distinct \
+   article or section in the email: \
+   - Extract it as a SEPARATE item \
+   - Use the original title as the headline (do not rephrase it) \
+   - Write a faithful summary using ONLY information from the source \
+     text. Do not add external context or information. \
+   - Remove only: personal greetings, sponsor sections, \
+     and raw price tables \
+   - Include ALL articles regardless of score (override minimum 6)
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content
