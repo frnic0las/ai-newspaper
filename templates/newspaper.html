@@ -186,21 +186,13 @@
     line-height: 1.3;
   }
 
-  /* ── SOURCE TAGS ── */
-  .source-tag {
-    font-family: "Helvetica Neue", "Arial", sans-serif;
+  .must-read-source {
+    font-family: "Helvetica Neue", Arial, sans-serif;
     font-size: 6pt;
     font-weight: 700;
-    letter-spacing: 0.5px;
-    padding: 1px 4px;
-    border-radius: 2px;
-    vertical-align: middle;
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
   }
-
-  .source-tag.bluesky { background: #ffffff; color: #1a5fb4; }
-  .source-tag.x { background: #ffffff; color: #1a1a1a; }
-  .source-tag.substack { background: #ffffff; color: #a34b00; }
-  .source-tag.email { background: #ffffff; color: #1a6b2a; }
 
   /* ── EDITION NOTE ── */
   .edition-summary {
@@ -232,14 +224,6 @@
     letter-spacing: 1.5px;
   }
 
-  .columns-1 {
-    margin-bottom: 8px;
-  }
-
-  .columns-1 .article {
-    width: 100%;
-  }
-
   .columns-2 {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -266,6 +250,7 @@
   article.article {
     border-left: 1px solid var(--rule-light);
     padding-left: 8px;
+    padding-bottom: 6px;
   }
 
   article.article:first-child {
@@ -298,10 +283,6 @@
     margin-bottom: 3px;
   }
 
-  .article-byline {
-    margin-bottom: 3px;
-  }
-
   .article-body {
     font-size: 8.5pt;
     line-height: 1.45;
@@ -315,6 +296,20 @@
     line-height: 0.8;
     padding-right: 4px;
     font-weight: 700;
+  }
+
+  /* ── BRÈVES ── */
+  .breve {
+    border: 0.5px solid var(--rule-light);
+    padding: 6px 8px;
+  }
+
+  .columns-3:has(.breve) {
+    align-items: stretch;
+  }
+
+  .breve .article-headline {
+    margin-bottom: 3px;
   }
 
   /* ── FOOTER ── */
@@ -376,8 +371,7 @@
     <div>
       <div class="must-read-title">{{ item.headline }}</div>
       <div class="must-read-desc">
-        {{ item.deck }} ·
-        <span class="source-tag {{ item.source_type }}">{{ item.source_handle | upper }}</span>
+        {{ item.deck }} · <span class="must-read-source">{{ item.source_handle | upper }}</span>
       </div>
     </div>
   </div>
@@ -396,6 +390,18 @@
   <span class="section-label">{{ section_name }}</span>
 </div>
 
+{% if section_name == "Brèves" %}
+<div class="columns-3" style="margin-bottom:8px;">
+  {% for article in articles %}
+  <article class="article breve">
+    <div class="article-kicker">{{ article.source_handle }}</div>
+    <h2 class="article-headline sm">{{ article.headline }}</h2>
+    <p class="article-dek">{{ article.deck }}</p>
+  </article>
+  {% endfor %}
+</div>
+
+{% else %}
 {% set count = articles | length %}
 
 {% if count == 1 %}
@@ -404,9 +410,6 @@
     <div class="article-kicker">{{ articles[0].source_handle }}</div>
     <h2 class="article-headline lg">{{ articles[0].headline }}</h2>
     <p class="article-dek">{{ articles[0].deck }}</p>
-    <div class="article-byline">
-      <span class="source-tag {{ articles[0].source_type }}">{{ articles[0].source_type | upper }}</span>
-    </div>
     <p class="article-body dropcap">{{ articles[0].summary }}</p>
   </article>
 </div>
@@ -418,9 +421,6 @@
     <div class="article-kicker">{{ article.source_handle }}</div>
     <h2 class="article-headline md">{{ article.headline }}</h2>
     <p class="article-dek">{{ article.deck }}</p>
-    <div class="article-byline">
-      <span class="source-tag {{ article.source_type }}">{{ article.source_type | upper }}</span>
-    </div>
     <p class="article-body">{{ article.summary }}</p>
   </article>
   {% endfor %}
@@ -433,9 +433,6 @@
     <div class="article-kicker">{{ articles[0].source_handle }}</div>
     <h2 class="article-headline lg">{{ articles[0].headline }}</h2>
     <p class="article-dek">{{ articles[0].deck }}</p>
-    <div class="article-byline">
-      <span class="source-tag {{ articles[0].source_type }}">{{ articles[0].source_type | upper }}</span>
-    </div>
     <p class="article-body dropcap">{{ articles[0].summary }}</p>
   </article>
   {% if articles|length > 1 %}
@@ -443,9 +440,6 @@
     <div class="article-kicker">{{ articles[1].source_handle }}</div>
     <h2 class="article-headline sm">{{ articles[1].headline }}</h2>
     <p class="article-dek">{{ articles[1].deck }}</p>
-    <div class="article-byline">
-      <span class="source-tag {{ articles[1].source_type }}">{{ articles[1].source_type | upper }}</span>
-    </div>
     <p class="article-body">{{ articles[1].summary }}</p>
   </article>
   {% endif %}
@@ -461,9 +455,6 @@
       <div class="article-kicker">{{ overflow[0].source_handle }}</div>
       <h2 class="article-headline sm">{{ overflow[0].headline }}</h2>
       <p class="article-dek">{{ overflow[0].deck }}</p>
-      <div class="article-byline">
-        <span class="source-tag {{ overflow[0].source_type }}">{{ overflow[0].source_type | upper }}</span>
-      </div>
       <p class="article-body">{{ overflow[0].summary }}</p>
     </article>
   </div>
@@ -474,9 +465,6 @@
       <div class="article-kicker">{{ article.source_handle }}</div>
       <h2 class="article-headline sm">{{ article.headline }}</h2>
       <p class="article-dek">{{ article.deck }}</p>
-      <div class="article-byline">
-        <span class="source-tag {{ article.source_type }}">{{ article.source_type | upper }}</span>
-      </div>
       <p class="article-body">{{ article.summary }}</p>
     </article>
     {% endfor %}
@@ -488,14 +476,12 @@
       <div class="article-kicker">{{ article.source_handle }}</div>
       <h2 class="article-headline sm">{{ article.headline }}</h2>
       <p class="article-dek">{{ article.deck }}</p>
-      <div class="article-byline">
-        <span class="source-tag {{ article.source_type }}">{{ article.source_type | upper }}</span>
-      </div>
       <p class="article-body">{{ article.summary }}</p>
     </article>
     {% endfor %}
   </div>
   {% endif %}
+{% endif %}
 {% endif %}
 {% endif %}
 
