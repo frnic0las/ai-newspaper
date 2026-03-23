@@ -206,6 +206,21 @@ class TestValidEmail:
         assert "français" in result[0]["body_text"]
 
 
+    @patch.dict(os.environ, ENV, clear=False)
+    def test_strips_quote_markers(self):
+        quoted_text = "> line one\n> line two\n>> nested"
+        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[]": _make_mime_plain(quoted_text)}}
+        client = _mock_imap_client(messages)
+
+        with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
+            result = fetch_email(_make_config())
+
+        assert ">" not in result[0]["body_text"]
+        assert "line one" in result[0]["body_text"]
+        assert "line two" in result[0]["body_text"]
+        assert "nested" in result[0]["body_text"]
+
+
 class TestErrorHandling:
     @patch.dict(os.environ, ENV, clear=False)
     def test_connection_failure_returns_empty(self):
