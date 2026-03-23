@@ -64,8 +64,8 @@
   /* ── FINANCE ── */
   .finance-bar {
     border: 1px solid var(--rule);
-    padding: 6px 8px;
-    margin-bottom: 8px;
+    padding: 0;
+    margin: 0 0 7px;
     background: #ffffff;
     page-break-inside: avoid;
     break-inside: avoid;
@@ -78,7 +78,7 @@
     text-transform: uppercase;
     letter-spacing: 1.5px;
     border-bottom: 1px solid var(--rule-light);
-    padding-bottom: 3px;
+    padding: 2px 4px;
     margin-bottom: 4px;
     display: flex;
     justify-content: space-between;
@@ -381,12 +381,12 @@
       <div class="finance-row">
         <span class="fin-name">{{ asset.label }}</span>
         <span class="fin-price">
-          {% if asset.current_price %}{{ asset.current_price | round(2) }}{% else %}—{% endif %}
+          {% if asset.current_price %}{{ "%.2f" | format(asset.current_price) }}{% else %}—{% endif %}
         </span>
         <span class="fin-delta {{ asset.direction }}">
           {% if asset.delta_pct %}
             {% if asset.direction == 'up' %}▲{% elif asset.direction == 'down' %}▼{% else %}—{% endif %}
-            {{ asset.delta_pct | abs | round(2) }}%
+            {{ "%.2f" | format(asset.delta_pct | abs) }}%
           {% else %}—{% endif %}
         </span>
       </div>
