@@ -21,7 +21,7 @@ SAMPLE_CONFIG = {
         "bluesky": [{"handle": "@test.bsky.social"}],
         "twitter": [{"handle": "@testuser"}],
         "substack": [{"url": "https://test.substack.com/feed"}],
-        "email": {"imap_host": "localhost", "imap_port": 993, "folder": "Newspaper"},
+        "email": {"imap_host": "localhost", "imap_port": 993, "ssl": True, "folder": "Newspaper"},
     },
     "finance": {
         "assets": [
@@ -55,6 +55,7 @@ def test_get_config_loads_correctly(config_file):
     assert cfg.sources.bluesky[0]["handle"] == "@test.bsky.social"
     assert cfg.sources.email.imap_host == "localhost"
     assert cfg.sources.email.imap_port == 993
+    assert cfg.sources.email.ssl is True
     assert cfg.sources.email.folder == "Newspaper"
 
 
@@ -75,8 +76,9 @@ def test_asset_config_fields(config_file):
 
 def test_missing_api_key_raises(config_file):
     with patch.dict(os.environ, {}, clear=True):
-        with pytest.raises(ValueError, match="ANTHROPIC_API_KEY is not set"):
-            get_config(config_file)
+        with patch("agents.config.load_dotenv"):
+            with pytest.raises(ValueError, match="ANTHROPIC_API_KEY is not set"):
+                get_config(config_file)
 
 
 @patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test-key"}, clear=False)

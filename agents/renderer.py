@@ -125,11 +125,10 @@ def print_pdf(pdf_path: Path, config: Config) -> None:
         pdf_path: Path to the PDF file to print.
         config: Application configuration (uses printer.name and printer.copies).
     """
-    cmd = [
-        "lp", "-d", config.printer.name,
-        "-n", str(config.printer.copies),
-        str(pdf_path),
-    ]
+    cmd = ["lp", "-d", config.printer.name, "-n", str(config.printer.copies)]
+    if config.printer.duplex:
+        cmd += ["-o", "sides=two-sided-long-edge"]
+    cmd.append(str(pdf_path))
     logger.debug("CUPS command: %s", cmd)
     try:
         subprocess.run(cmd, check=True, capture_output=True, text=True)

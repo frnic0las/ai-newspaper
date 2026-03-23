@@ -26,6 +26,7 @@ class FinanceConfig:
 class EmailConfig:
     imap_host: str = "127.0.0.1"
     imap_port: int = 1143
+    ssl: bool = True
     folder: str = "Newspaper"
 
 
@@ -41,6 +42,7 @@ class SourcesConfig:
 class PrinterConfig:
     name: str = "My_Printer"
     copies: int = 1
+    duplex: bool = False
 
 
 @dataclass
@@ -88,6 +90,7 @@ def get_config(path: str = "config.yaml") -> Config:
         email=EmailConfig(
             imap_host=email_raw.get("imap_host", "127.0.0.1"),
             imap_port=email_raw.get("imap_port", 1143),
+            ssl=email_raw.get("ssl", True),
             folder=email_raw.get("folder", "Newspaper"),
         ),
     )
@@ -109,6 +112,7 @@ def get_config(path: str = "config.yaml") -> Config:
     printer = PrinterConfig(
         name=printer_raw.get("name", "My_Printer"),
         copies=printer_raw.get("copies", 1),
+        duplex=printer_raw.get("duplex", False),
     )
 
     # Create directories

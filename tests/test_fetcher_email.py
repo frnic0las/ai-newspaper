@@ -16,7 +16,7 @@ from agents.fetcher import fetch_email
 def _make_config() -> Config:
     return Config(
         sources=SourcesConfig(
-            email=EmailConfig(imap_host="127.0.0.1", imap_port=1143, folder="Newspaper"),
+            email=EmailConfig(imap_host="127.0.0.1", imap_port=1143, ssl=True, folder="Newspaper"),
         ),
         finance=FinanceConfig(),
         printer=PrinterConfig(),
