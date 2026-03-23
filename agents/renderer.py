@@ -75,7 +75,17 @@ def render_newspaper(
         "config_pages": config.newspaper.pages,
     }
 
+    def format_us_number(value: object) -> str:
+        """Format number with US thousands separator and 2 decimals."""
+        if value is None:
+            return "—"
+        try:
+            return "{:,.2f}".format(float(value))
+        except (ValueError, TypeError):
+            return "—"
+
     env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=False)
+    env.filters["usfmt"] = format_us_number
     template = env.get_template("newspaper.html")
     html = template.render(**template_vars)
 

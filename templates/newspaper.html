@@ -381,12 +381,12 @@
       <div class="finance-row">
         <span class="fin-name">{{ asset.label }}</span>
         <span class="fin-price">
-          {% if asset.current_price %}{{ "%.2f" | format(asset.current_price) }}{% else %}—{% endif %}
+          {% if asset.current_price %}{{ asset.current_price | usfmt }}{% else %}—{% endif %}
         </span>
         <span class="fin-delta {{ asset.direction }}">
           {% if asset.delta_pct %}
             {% if asset.direction == 'up' %}▲{% elif asset.direction == 'down' %}▼{% else %}—{% endif %}
-            {{ "%.2f" | format(asset.delta_pct | abs) }}%
+            {{ asset.delta_pct | abs | usfmt }}%
           {% else %}—{% endif %}
         </span>
       </div>
