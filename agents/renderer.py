@@ -18,9 +18,6 @@ logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
-EDITION_FILE = Path(__file__).resolve().parent.parent / "edition.txt"
-
-
 def _set_french_locale() -> None:
     """Try to set French locale for date formatting, warn on failure."""
     for loc in ("fr_FR.UTF-8", "fr_FR"):
@@ -30,18 +27,6 @@ def _set_french_locale() -> None:
         except locale.Error:
             continue
     logger.warning("French locale unavailable — dates will use system default")
-
-
-def _next_edition_number() -> int:
-    """Read edition number from file, increment, write back. Start at 1 if missing."""
-    try:
-        current = int(EDITION_FILE.read_text().strip())
-    except (FileNotFoundError, ValueError):
-        current = 0
-    next_num = current + 1
-    EDITION_FILE.parent.mkdir(parents=True, exist_ok=True)
-    EDITION_FILE.write_text(str(next_num))
-    return next_num
 
 
 def render_newspaper(
@@ -62,11 +47,9 @@ def render_newspaper(
     _set_french_locale()
 
     now = datetime.now(timezone.utc)
-    edition_number = _next_edition_number()
 
     template_vars = {
         "date": now.strftime("%A %d %B %Y"),
-        "edition_number": edition_number,
         "generated_at": now.strftime("%d/%m/%Y à %Hh%M"),
         "finance": finance_data,
         "must_reads": editor_output["must_reads"],
@@ -93,7 +76,7 @@ def render_newspaper(
     output_path = OUTPUT_DIR / "latest.html"
     output_path.write_text(html, encoding="utf-8")
 
-    logger.info("Rendered edition #%d → %s", edition_number, output_path)
+    logger.info("Rendered → %s", output_path)
     return output_path
 
 

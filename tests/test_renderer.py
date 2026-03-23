@@ -105,7 +105,6 @@ def test_output_file_created(mock_locale, tmp_path):
     output.mkdir()
     with (
         patch("agents.renderer.OUTPUT_DIR", output),
-        patch("agents.renderer.EDITION_FILE", output / "edition.txt"),
         patch("agents.renderer.TEMPLATE_DIR", Path(__file__).resolve().parent.parent / "templates"),
     ):
         result = render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
@@ -115,47 +114,12 @@ def test_output_file_created(mock_locale, tmp_path):
 
 
 @patch("agents.renderer._set_french_locale")
-def test_edition_number_increments(mock_locale, tmp_path):
-    output = tmp_path / "output"
-    output.mkdir()
-    edition_file = output / "edition.txt"
-    edition_file.write_text("5")
-
-    with (
-        patch("agents.renderer.OUTPUT_DIR", output),
-        patch("agents.renderer.EDITION_FILE", edition_file),
-        patch("agents.renderer.TEMPLATE_DIR", Path(__file__).resolve().parent.parent / "templates"),
-    ):
-        render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
-
-    assert edition_file.read_text() == "6"
-
-
-@patch("agents.renderer._set_french_locale")
-def test_edition_number_starts_at_1(mock_locale, tmp_path):
-    output = tmp_path / "output"
-    output.mkdir()
-    edition_file = output / "edition.txt"
-    # File does not exist
-
-    with (
-        patch("agents.renderer.OUTPUT_DIR", output),
-        patch("agents.renderer.EDITION_FILE", edition_file),
-        patch("agents.renderer.TEMPLATE_DIR", Path(__file__).resolve().parent.parent / "templates"),
-    ):
-        render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
-
-    assert edition_file.read_text() == "1"
-
-
-@patch("agents.renderer._set_french_locale")
 def test_template_variables_injected(mock_locale, tmp_path):
     output = tmp_path / "output"
     output.mkdir()
 
     with (
         patch("agents.renderer.OUTPUT_DIR", output),
-        patch("agents.renderer.EDITION_FILE", output / "edition.txt"),
         patch("agents.renderer.TEMPLATE_DIR", Path(__file__).resolve().parent.parent / "templates"),
     ):
         render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
@@ -171,7 +135,7 @@ def test_template_variables_injected(mock_locale, tmp_path):
     assert "Article tech important" in html
     # Edition note
     assert "Une édition riche" in html
-    # Footer
+    # Masthead
     assert "The Morning Proof" in html
 
 
@@ -182,7 +146,6 @@ def test_finance_delta_arrows(mock_locale, tmp_path):
 
     with (
         patch("agents.renderer.OUTPUT_DIR", output),
-        patch("agents.renderer.EDITION_FILE", output / "edition.txt"),
         patch("agents.renderer.TEMPLATE_DIR", Path(__file__).resolve().parent.parent / "templates"),
     ):
         render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
