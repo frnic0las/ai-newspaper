@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
 
 from agents.config import AssetConfig, Config, FinanceConfig, SourcesConfig, PrinterConfig
@@ -36,11 +38,24 @@ ALL_ASSETS = [
 ]
 
 
+def _make_history(close: float, days_ago: int = 1) -> pd.DataFrame:
+    """Create a mock history DataFrame with rows before today."""
+    today = datetime.now(timezone.utc).date()
+    dates = [
+        pd.Timestamp(today - timedelta(days=days_ago + 1), tz="UTC"),
+        pd.Timestamp(today - timedelta(days=days_ago), tz="UTC"),
+    ]
+    return pd.DataFrame(
+        {"Close": [close - 1.0, close], "Open": [close, close], "High": [close, close], "Low": [close, close]},
+        index=pd.DatetimeIndex(dates, name="Date"),
+    )
+
+
 def _mock_ticker(current: float, previous: float) -> MagicMock:
-    """Create a mock yf.Ticker with fast_info."""
+    """Create a mock yf.Ticker with fast_info and history."""
     ticker = MagicMock()
     ticker.fast_info.last_price = current
-    ticker.fast_info.previous_close = previous
+    ticker.history.return_value = _make_history(previous)
     return ticker
 
 
@@ -105,6 +120,41 @@ class TestDeltaAndDirection:
 
         asset = result["Forex"][0]
         assert asset["delta_pct"] == round((100.123 - 99.456) / 99.456 * 100, 2)
+
+
+class TestPreviousClose:
+    def test_previous_close_uses_last_completed_session(self):
+        config = _make_config([AssetConfig("TEST", "Test", "Forex")])
+        ticker = _mock_ticker(105.0, 100.0)
+
+        with patch("agents.finance.yf.Ticker", return_value=ticker):
+            result = asyncio.run(fetch_finance_data(config))
+
+        asset = result["Forex"][0]
+        assert asset["previous_close"] == 100.0
+
+    def test_today_excluded_from_history(self):
+        config = _make_config([AssetConfig("TEST", "Test", "Forex")])
+        today = datetime.now(timezone.utc).date()
+        # History includes today's row — it should be excluded
+        dates = [
+            pd.Timestamp(today - timedelta(days=1), tz="UTC"),
+            pd.Timestamp(today, tz="UTC"),
+        ]
+        hist = pd.DataFrame(
+            {"Close": [99.0, 9999.0], "Open": [99.0, 99.0], "High": [99.0, 99.0], "Low": [99.0, 99.0]},
+            index=pd.DatetimeIndex(dates, name="Date"),
+        )
+        ticker = MagicMock()
+        ticker.fast_info.last_price = 105.0
+        ticker.history.return_value = hist
+
+        with patch("agents.finance.yf.Ticker", return_value=ticker):
+            result = asyncio.run(fetch_finance_data(config))
+
+        asset = result["Forex"][0]
+        # Should use yesterday's close (99.0), not today's (9999.0)
+        assert asset["previous_close"] == 99.0
 
 
 class TestErrorHandling:

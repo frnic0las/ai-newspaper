@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections import OrderedDict
+from datetime import datetime, timezone
 from typing import Any
 
 import yfinance as yf
@@ -19,9 +20,24 @@ def _fetch_asset(symbol: str, label: str, category: str) -> dict[str, Any]:
     """Fetch price data for a single asset. Never raises."""
     try:
         ticker = yf.Ticker(symbol)
-        fast = ticker.fast_info
-        current_price = float(fast.last_price)
-        previous_close = float(fast.previous_close)
+        current_price = float(ticker.fast_info.last_price)
+
+        # Fetch last 5 days of daily OHLC (enough to cover weekends)
+        hist = ticker.history(period="5d", interval="1d", auto_adjust=True)
+
+        # Drop today's incomplete session if present
+        today = datetime.now(timezone.utc).date()
+        hist = hist[hist.index.date < today]
+
+        if hist.empty:
+            previous_close = None
+        else:
+            # Last row = last completed trading session (Friday if today is Monday)
+            previous_close = float(hist["Close"].iloc[-1])
+
+        if previous_close is None:
+            raise ValueError("No completed trading session found")
+
         delta_pct = round((current_price - previous_close) / previous_close * 100, 2)
 
         if delta_pct > 0.05:
@@ -31,9 +47,11 @@ def _fetch_asset(symbol: str, label: str, category: str) -> dict[str, Any]:
         else:
             direction = "flat"
 
+        prev_date = hist.index[-1].date()
         logger.info(
-            "[FINANCE] %s  prev_close=%10.4f  current=%10.4f  delta=%+.2f%%  direction=%s",
-            f"{label:<12}",
+            "[FINANCE] %-12s  prev_close(%s)=%10.4f  current=%10.4f  delta=%+.2f%%  direction=%s",
+            label,
+            prev_date,
             previous_close,
             current_price,
             delta_pct,
