@@ -94,7 +94,7 @@ def test_print_pdf_calls_correct_command(mock_run):
     print_pdf(pdf, _make_config())
 
     mock_run.assert_called_once_with(
-        ["lp", "-d", "My_Printer", "-n", "1", "-o", "scaling=97", "-o", "sides=two-sided-long-edge", "output/latest.pdf"],
+        ["lp", "-d", "My_Printer", "-n", "1", "-o", "sides=two-sided-long-edge", "output/latest.pdf"],
         check=True,
         capture_output=True,
         text=True,
@@ -107,7 +107,7 @@ def test_print_pdf_no_duplex(mock_run):
     print_pdf(pdf, _make_config(duplex=False))
 
     mock_run.assert_called_once_with(
-        ["lp", "-d", "My_Printer", "-n", "1", "-o", "scaling=97", "output/latest.pdf"],
+        ["lp", "-d", "My_Printer", "-n", "1", "output/latest.pdf"],
         check=True,
         capture_output=True,
         text=True,
