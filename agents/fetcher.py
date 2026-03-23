@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import email as email_lib
 import email.header
+from email import policy as email_policy
 import html
 import logging
 import os
@@ -179,6 +181,50 @@ async def fetch_bluesky(config: Config) -> list[dict[str, Any]]:
     return results
 
 
+def _extract_body(raw_message_bytes: bytes) -> str:
+    """Parse MIME email and extract plain text body."""
+    msg = email_lib.message_from_bytes(
+        raw_message_bytes,
+        policy=email_policy.default,
+    )
+
+    body = ""
+
+    if msg.is_multipart():
+        # Walk all parts, prefer text/plain
+        for part in msg.walk():
+            content_type = part.get_content_type()
+            disposition = str(part.get_content_disposition() or "")
+
+            if content_type == "text/plain" and "attachment" not in disposition:
+                try:
+                    body = part.get_content()
+                    break
+                except Exception:
+                    continue
+
+        # Fallback to text/html if no plain text found
+        if not body:
+            for part in msg.walk():
+                if part.get_content_type() == "text/html":
+                    try:
+                        body = _strip_html(part.get_content())
+                        break
+                    except Exception:
+                        continue
+    else:
+        try:
+            content = msg.get_content()
+            if msg.get_content_type() == "text/html":
+                body = _strip_html(content)
+            else:
+                body = content
+        except Exception:
+            body = ""
+
+    return body.strip()
+
+
 def _decode_subject(subject: Any) -> str:
     """Decode an email subject that may be bytes or encoded RFC 2047."""
     if subject is None:
@@ -237,12 +283,12 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
         if not uids:
             return []
 
-        messages = client.fetch(uids, ["ENVELOPE", "BODY[TEXT]"])
+        messages = client.fetch(uids, ["ENVELOPE", "BODY[]"])
 
         for uid, data in messages.items():
             try:
                 envelope = data.get(b"ENVELOPE")
-                body_raw = data.get(b"BODY[TEXT]", b"")
+                raw_bytes = data.get(b"BODY[]", b"")
 
                 if envelope is None:
                     logger.warning("Skipping message %s: no envelope", uid)
@@ -262,12 +308,9 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
                 else:
                     date_str = ""
 
-                # Body
-                if isinstance(body_raw, bytes):
-                    body_text = body_raw.decode("utf-8", errors="replace")
-                else:
-                    body_text = str(body_raw)
-                body_text = _strip_html(body_text)[:15000]
+                # Body — proper MIME parsing with base64 decoding
+                body_text = _extract_body(raw_bytes)
+                body_text = body_text[:15000]
 
                 results.append({
                     "source_type": "email",
@@ -277,6 +320,12 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
                     "date": date_str,
                     "body_text": body_text,
                 })
+
+                logger.debug(
+                    "[EMAIL BODY PREVIEW] subject=%s | body_start=%s",
+                    subject,
+                    body_text[:2000].replace("\n", " | "),
+                )
 
                 client.add_flags(uid, [imapclient.SEEN])
 

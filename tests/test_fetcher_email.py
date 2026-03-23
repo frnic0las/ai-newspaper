@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import os
 from datetime import datetime, timezone
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
@@ -11,6 +14,22 @@ import pytest
 
 from agents.config import Config, EmailConfig, FinanceConfig, PrinterConfig, SourcesConfig
 from agents.fetcher import fetch_email
+
+
+def _make_mime_plain(text: str) -> bytes:
+    """Build a simple text/plain MIME message as raw bytes."""
+    msg = MIMEText(text, "plain", "utf-8")
+    msg["Subject"] = "Test"
+    msg["From"] = "test@example.com"
+    return msg.as_bytes()
+
+
+def _make_mime_html(html_content: str) -> bytes:
+    """Build a simple text/html MIME message as raw bytes."""
+    msg = MIMEText(html_content, "html", "utf-8")
+    msg["Subject"] = "Test"
+    msg["From"] = "test@example.com"
+    return msg.as_bytes()
 
 
 def _make_config() -> Config:
@@ -69,7 +88,7 @@ class TestValidEmail:
         messages = {
             1: {
                 b"ENVELOPE": envelope,
-                b"BODY[TEXT]": b"Hello, this is the body.",
+                b"BODY[]": _make_mime_plain("Hello, this is the body."),
             }
         }
         client = _mock_imap_client(messages)
@@ -89,7 +108,7 @@ class TestValidEmail:
             sender_mailbox=b"bob",
             sender_host=b"mail.com",
         )
-        messages = {1: {b"ENVELOPE": envelope, b"BODY[TEXT]": b"hi"}}
+        messages = {1: {b"ENVELOPE": envelope, b"BODY[]": _make_mime_plain("hi")}}
         client = _mock_imap_client(messages)
 
         with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
@@ -100,7 +119,7 @@ class TestValidEmail:
     @patch.dict(os.environ, ENV, clear=False)
     def test_subject_decoded_from_bytes(self):
         envelope = _make_envelope(subject=b"=?utf-8?B?Qm9uam91cg==?=")
-        messages = {1: {b"ENVELOPE": envelope, b"BODY[TEXT]": b"body"}}
+        messages = {1: {b"ENVELOPE": envelope, b"BODY[]": _make_mime_plain("body")}}
         client = _mock_imap_client(messages)
 
         with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
@@ -110,8 +129,8 @@ class TestValidEmail:
 
     @patch.dict(os.environ, ENV, clear=False)
     def test_body_html_stripped_and_truncated(self):
-        html_body = b"<p>Hello <b>world</b></p>" + b"A" * 20000
-        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": html_body}}
+        html_content = "<p>Hello <b>world</b></p>" + "A" * 20000
+        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[]": _make_mime_html(html_content)}}
         client = _mock_imap_client(messages)
 
         with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
@@ -123,8 +142,7 @@ class TestValidEmail:
 
     @patch.dict(os.environ, ENV, clear=False)
     def test_body_truncated_at_15000_chars(self):
-        long_body = b"A" * 30000
-        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": long_body}}
+        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[]": _make_mime_plain("A" * 30000)}}
         client = _mock_imap_client(messages)
 
         with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
@@ -135,7 +153,7 @@ class TestValidEmail:
     @patch.dict(os.environ, ENV, clear=False)
     def test_messages_marked_as_seen(self):
         messages = {
-            42: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": b"body"}
+            42: {b"ENVELOPE": _make_envelope(), b"BODY[]": _make_mime_plain("body")}
         }
         client = _mock_imap_client(messages)
 
@@ -158,7 +176,7 @@ class TestValidEmail:
     @patch.dict(os.environ, ENV, clear=False)
     def test_verbatim_flag_in_output(self):
         messages = {
-            1: {b"ENVELOPE": _make_envelope(), b"BODY[TEXT]": b"body"}
+            1: {b"ENVELOPE": _make_envelope(), b"BODY[]": _make_mime_plain("body")}
         }
         client = _mock_imap_client(messages)
 
@@ -166,6 +184,26 @@ class TestValidEmail:
             result = fetch_email(_make_config())
 
         assert result[0]["verbatim"] is True
+
+
+    @patch.dict(os.environ, ENV, clear=False)
+    def test_decodes_base64_body(self):
+        # Build a multipart message with base64-encoded text/plain
+        msg = MIMEMultipart()
+        msg["Subject"] = "Test"
+        msg["From"] = "test@example.com"
+        text_part = MIMEText("Bonjour, ceci est un test en français.", "plain", "utf-8")
+        msg.attach(text_part)
+        raw = msg.as_bytes()
+
+        messages = {1: {b"ENVELOPE": _make_envelope(), b"BODY[]": raw}}
+        client = _mock_imap_client(messages)
+
+        with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
+            result = fetch_email(_make_config())
+
+        assert "Bonjour" in result[0]["body_text"]
+        assert "français" in result[0]["body_text"]
 
 
 class TestErrorHandling:
@@ -183,8 +221,8 @@ class TestErrorHandling:
     def test_malformed_message_skipped(self):
         good_envelope = _make_envelope(subject=b"Good")
         messages = {
-            1: {b"ENVELOPE": None, b"BODY[TEXT]": b"bad"},  # no envelope
-            2: {b"ENVELOPE": good_envelope, b"BODY[TEXT]": b"ok"},
+            1: {b"ENVELOPE": None, b"BODY[]": _make_mime_plain("bad")},  # no envelope
+            2: {b"ENVELOPE": good_envelope, b"BODY[]": _make_mime_plain("ok")},
         }
         client = _mock_imap_client(messages)
 
