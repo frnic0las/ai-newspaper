@@ -16,7 +16,7 @@ from agents.fetcher import fetch_email
 def _make_config() -> Config:
     return Config(
         sources=SourcesConfig(
-            email=EmailConfig(imap_host="127.0.0.1", imap_port=1143),
+            email=EmailConfig(imap_host="127.0.0.1", imap_port=1143, folder="Newspaper"),
         ),
         finance=FinanceConfig(),
         printer=PrinterConfig(),
@@ -133,6 +133,16 @@ class TestValidEmail:
                 fetch_email(_make_config())
 
         client.add_flags.assert_called_once_with(42, ["\\Seen"])
+
+
+    @patch.dict(os.environ, ENV, clear=False)
+    def test_reads_configured_folder(self):
+        client = _mock_imap_client()
+
+        with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
+            fetch_email(_make_config())
+
+        client.select_folder.assert_called_once_with("Newspaper")
 
 
 class TestErrorHandling:

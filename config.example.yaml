@@ -23,6 +23,7 @@ sources:
   email:
     imap_host: "127.0.0.1"
     imap_port: 1143
+    folder: "Newspaper"
 
 finance:
   assets:

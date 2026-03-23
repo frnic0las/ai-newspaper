@@ -246,7 +246,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
     try:
         client = imapclient.IMAPClient(imap_host, port=imap_port, ssl=False)
         client.login(imap_login, imap_password)
-        client.select_folder("INBOX")
+        client.select_folder(config.sources.email.folder)
 
         uids = client.search(["UNSEEN", "SINCE", since_date])
 
