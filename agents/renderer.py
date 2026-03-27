@@ -48,12 +48,21 @@ def render_newspaper(
 
     now = datetime.now(timezone.utc)
 
+    history = config.newspaper.history
+    scope_labels = {
+        "country": history.country,
+        "continent": history.continent,
+        "world": "Monde",
+    }
+
     template_vars = {
         "date": now.strftime("%A %d %B %Y"),
         "generated_at": now.strftime("%d/%m/%Y à %Hh%M"),
         "finance": finance_data,
         "must_reads": editor_output["must_reads"],
         "sections": editor_output["sections"],
+        "on_this_day": editor_output.get("on_this_day", []),
+        "scope_labels": scope_labels,
         "edition_note": editor_output["edition_note"],
         "config_pages": config.newspaper.pages,
     }

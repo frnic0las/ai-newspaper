@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from agents.config import AssetConfig, Config, get_api_key, get_config
+from agents.config import AssetConfig, Config, HistoryConfig, get_api_key, get_config
 
 SAMPLE_CONFIG = {
     "newspaper": {
@@ -104,3 +104,32 @@ def test_get_api_key_missing():
     with patch.dict(os.environ, {}, clear=True):
         with pytest.raises(ValueError, match="ANTHROPIC_API_KEY is not set"):
             get_api_key()
+
+
+def test_history_config_defaults():
+    hc = HistoryConfig()
+    assert hc.country == "France"
+    assert hc.continent == "Europe"
+
+
+@patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test-key"}, clear=False)
+def test_history_config_parsed_from_yaml(tmp_path):
+    config_data = {
+        **SAMPLE_CONFIG,
+        "newspaper": {
+            **SAMPLE_CONFIG["newspaper"],
+            "history": {"country": "Germany", "continent": "Europe"},
+        },
+    }
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.dump(config_data))
+    cfg = get_config(str(path))
+    assert cfg.newspaper.history.country == "Germany"
+    assert cfg.newspaper.history.continent == "Europe"
+
+
+@patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test-key"}, clear=False)
+def test_history_config_defaults_when_missing(config_file):
+    cfg = get_config(config_file)
+    assert cfg.newspaper.history.country == "France"
+    assert cfg.newspaper.history.continent == "Europe"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timezone
 
 import anthropic
 
@@ -57,6 +58,14 @@ RULES:
    - A summary of 3-8 sentences in {language} with journalistic angle
    - source_type badge (bluesky/x/substack/email)
    - source_handle or feed_name
+10. HISTORICAL EVENTS ("Mémoires du passé"): generate exactly 3 significant \
+   historical events that occurred on today's date ({today_date}) within the \
+   last 100 years. Use ONLY real, verified historical facts.
+   - 1 event from {country}
+   - 1 event from {continent} (excluding {country})
+   - 1 event from the rest of the world (excluding {continent})
+   Each event must include the year, a short headline, a 1-2 sentence \
+   description, and a scope label ("country", "continent", or "world").
 
 Respond with valid JSON only, no markdown fences, no preamble.
 Use this exact schema:
@@ -77,6 +86,14 @@ Use this exact schema:
     "Long Reads": [],
     "Brèves": []
   }},
+  "on_this_day": [
+    {{
+      "year": 1969,
+      "headline": "string",
+      "description": "string",
+      "scope": "country|continent|world"
+    }}
+  ],
   "edition_note": "string"
 }}
 """
@@ -118,8 +135,17 @@ async def edit_content(
     """
     pages = config.newspaper.pages
     language = config.newspaper.language
+    country = config.newspaper.history.country
+    continent = config.newspaper.history.continent
+    today_date = datetime.now(timezone.utc).strftime("%d %B")
 
-    system = SYSTEM_PROMPT.format(pages=pages, language=language)
+    system = SYSTEM_PROMPT.format(
+        pages=pages,
+        language=language,
+        today_date=today_date,
+        country=country,
+        continent=continent,
+    )
 
     user_message = json.dumps(
         {"raw_content": raw_content, "finance_data": finance_data},

@@ -53,10 +53,17 @@ class ScheduleConfig:
 
 
 @dataclass
+class HistoryConfig:
+    country: str = "France"
+    continent: str = "Europe"
+
+
+@dataclass
 class NewspaperConfig:
     pages: int = 2
     language: str = "fr"
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
+    history: HistoryConfig = field(default_factory=HistoryConfig)
 
 
 @dataclass
@@ -129,10 +136,16 @@ def get_config(path: str = "config.yaml") -> Config:
         time=schedule_raw.get("time", "07:00"),
         days=schedule_raw.get("days", ["mon", "tue", "wed", "thu", "fri"]),
     )
+    history_raw = newspaper_raw.get("history", {})
+    history = HistoryConfig(
+        country=history_raw.get("country", "France"),
+        continent=history_raw.get("continent", "Europe"),
+    )
     newspaper = NewspaperConfig(
         pages=newspaper_raw.get("pages", 2),
         language=newspaper_raw.get("language", "fr"),
         schedule=schedule,
+        history=history,
     )
 
     return Config(

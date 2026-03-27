@@ -219,6 +219,72 @@
     text-align: left;
   }
 
+  /* ── MÉMOIRES DU PASSÉ ── */
+  .on-this-day {
+    border: 1px solid var(--rule);
+    padding: 0;
+    margin: 0 0 8px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .on-this-day-header {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 7pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    border-bottom: 1px solid var(--rule-light);
+    padding: 2px 4px;
+    margin-bottom: 0;
+  }
+
+  .on-this-day-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+  }
+
+  .on-this-day-event {
+    padding: 4px 8px 6px;
+    border-right: 1px solid var(--rule-light);
+  }
+
+  .on-this-day-event:last-child {
+    border-right: none;
+  }
+
+  .on-this-day-year {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 18pt;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+
+  .on-this-day-headline {
+    font-size: 8.5pt;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 2px 0 1px;
+  }
+
+  .on-this-day-desc {
+    font-size: 7.5pt;
+    color: var(--ink-light);
+    line-height: 1.35;
+  }
+
+  .on-this-day-scope {
+    font-family: "Helvetica Neue", "Arial", sans-serif;
+    font-size: 6pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-top: 2px;
+  }
+
   /* ── SECTIONS ── */
   .section-rule {
     border-top: 2px solid var(--rule);
@@ -416,6 +482,23 @@
 <div class="edition-summary">
   <p>{{ edition_note }}</p>
 </div>
+
+<!-- ── MÉMOIRES DU PASSÉ ── -->
+{% if on_this_day %}
+<div class="on-this-day">
+  <div class="on-this-day-header">Mémoires du passé</div>
+  <div class="on-this-day-grid">
+    {% for event in on_this_day %}
+    <div class="on-this-day-event">
+      <div class="on-this-day-year">{{ event.year }}</div>
+      <div class="on-this-day-headline">{{ event.headline }}</div>
+      <div class="on-this-day-desc">{{ event.description }}</div>
+      <div class="on-this-day-scope">{{ scope_labels.get(event.scope, event.scope) }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 
 <!-- ── ARTICLE SECTIONS ── -->
 {% for section_name, articles in sections.items() %}
