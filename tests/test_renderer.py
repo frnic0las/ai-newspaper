@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agents.config import Config, NewspaperConfig, ScheduleConfig
+from agents.config import Config, HistoryConfig, NewspaperConfig, ScheduleConfig
 from agents.renderer import render_newspaper
 
 SAMPLE_EDITOR_OUTPUT = {
@@ -52,6 +52,26 @@ SAMPLE_EDITOR_OUTPUT = {
         "Long Reads": [],
         "Brèves": [],
     },
+    "on_this_day": [
+        {
+            "year": 1962,
+            "headline": "Accords d'Évian",
+            "description": "Signature des accords mettant fin à la guerre d'Algérie.",
+            "scope": "country",
+        },
+        {
+            "year": 1957,
+            "headline": "Traité de Rome",
+            "description": "Création de la Communauté économique européenne.",
+            "scope": "continent",
+        },
+        {
+            "year": 1969,
+            "headline": "Premiers pas sur la Lune",
+            "description": "Neil Armstrong pose le pied sur la Lune.",
+            "scope": "world",
+        },
+    ],
     "edition_note": "Une édition riche en actualités.",
 }
 
@@ -87,6 +107,7 @@ def _make_config(pages: int = 2) -> Config:
             pages=pages,
             language="fr",
             schedule=ScheduleConfig(),
+            history=HistoryConfig(),
         ),
     )
 
@@ -154,3 +175,27 @@ def test_finance_delta_arrows(mock_locale, tmp_path):
     assert "▲" in html  # EUR/USD is up
     assert "▼" in html  # GBP/USD is down
     assert "—" in html  # BITCOIN has no data
+
+
+@patch("agents.renderer._set_french_locale")
+def test_on_this_day_section_rendered(mock_locale, tmp_path):
+    output = tmp_path / "output"
+    output.mkdir()
+
+    with (
+        patch("agents.renderer.OUTPUT_DIR", output),
+        patch("agents.renderer.TEMPLATE_DIR", Path(__file__).resolve().parent.parent / "templates"),
+    ):
+        render_newspaper(SAMPLE_EDITOR_OUTPUT, SAMPLE_FINANCE, _make_config())
+
+    html = (output / "latest.html").read_text()
+    assert "Mémoires du passé" in html
+    assert "Accords d'Évian" in html
+    assert "Traité de Rome" in html
+    assert "Premiers pas sur la Lune" in html
+    assert "1962" in html
+    assert "1957" in html
+    assert "1969" in html
+    assert "France" in html
+    assert "Europe" in html
+    assert "Monde" in html

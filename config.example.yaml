@@ -9,6 +9,9 @@ newspaper:
       - wed
       - thu
       - fri
+  history:
+    country: "France"
+    continent: "Europe"
 
 sources:
   bluesky:
