@@ -60,12 +60,18 @@ RULES:
    - source_handle or feed_name
 10. HISTORICAL EVENTS ("Mémoires du passé"): generate exactly 3 significant \
    historical events that occurred on today's date ({today_date}) within the \
-   last 100 years. Use ONLY real, verified historical facts.
-   - 1 event from {country}
-   - 1 event from {continent} (excluding {country})
-   - 1 event from the rest of the world (excluding {continent})
+   last 100 years. Use ONLY real, verified historical facts. \
+   Return them in this EXACT order in the on_this_day array:
+   - on_this_day[0]: scope "country" — The first event MUST have taken place \
+     in {country}. If no major event occurred in {country} on this date, \
+     pick a lesser-known but real event.
+   - on_this_day[1]: scope "continent" — The second event MUST have taken \
+     place in {continent} (excluding {country}).
+   - on_this_day[2]: scope "world" — The third event MUST be from outside \
+     {continent}.
    Each event must include the year, a short headline, a 1-2 sentence \
-   description, and a scope label ("country", "continent", or "world").
+   description, and a scope value that is exactly one of: "country", \
+   "continent", "world" — one of each, no duplicates.
 
 Respond with valid JSON only, no markdown fences, no preamble.
 Use this exact schema:
@@ -99,6 +105,25 @@ Use this exact schema:
 """
 
 MAX_RETRIES = 3
+_REQUIRED_SCOPES = {"country", "continent", "world"}
+
+
+class _InvalidScopesError(Exception):
+    """Raised when on_this_day scopes are not exactly {country, continent, world}."""
+
+
+def _validate_on_this_day(data: dict) -> None:
+    """Validate that on_this_day contains exactly 3 events with correct scopes."""
+    events = data.get("on_this_day", [])
+    if len(events) != 3:
+        raise _InvalidScopesError(
+            f"Expected 3 on_this_day events, got {len(events)}"
+        )
+    scopes = {e.get("scope") for e in events}
+    if scopes != _REQUIRED_SCOPES:
+        raise _InvalidScopesError(
+            f"Expected scopes {_REQUIRED_SCOPES}, got {scopes}"
+        )
 
 
 def _parse_json(text: str) -> dict:
@@ -165,7 +190,9 @@ async def edit_content(
                 messages=messages,
             )
             text = response.content[0].text
-            return _parse_json(text)
+            parsed = _parse_json(text)
+            _validate_on_this_day(parsed)
+            return parsed
         except json.JSONDecodeError:
             logger.warning("Invalid JSON on attempt %d, retrying", attempt)
             messages = [
@@ -177,6 +204,19 @@ async def edit_content(
                     "Please respond with valid JSON only, no markdown fences, no preamble.",
                 },
             ]
+        except _InvalidScopesError as exc:
+            logger.warning("Invalid on_this_day scopes on attempt %d: %s", attempt, exc)
+            messages = [
+                {"role": "user", "content": user_message},
+                {"role": "assistant", "content": text},
+                {
+                    "role": "user",
+                    "content": "The on_this_day array has incorrect scopes. "
+                    "You MUST return exactly 3 events with scopes "
+                    '"country", "continent", "world" — one of each, no duplicates. '
+                    "Please fix and respond with valid JSON only.",
+                },
+            ]
         except anthropic.APIError as exc:
             logger.warning("API error on attempt %d: %s", attempt, exc)
             if attempt == MAX_RETRIES:
@@ -184,4 +224,6 @@ async def edit_content(
                     f"Editor failed after {MAX_RETRIES} retries: {exc}"
                 ) from exc
 
-    raise RuntimeError(f"Editor failed after {MAX_RETRIES} retries: invalid JSON")
+    raise RuntimeError(
+        f"Editor failed after {MAX_RETRIES} retries: invalid JSON or scopes"
+    )
