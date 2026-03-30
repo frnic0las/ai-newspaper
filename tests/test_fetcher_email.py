@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 
 from agents.config import Config, EmailConfig, FinanceConfig, PrinterConfig, SourcesConfig
-from agents.fetcher import fetch_email
+from agents.fetcher import _imap_date, fetch_email
 
 
 def _make_mime_plain(text: str) -> bytes:
@@ -219,6 +219,39 @@ class TestValidEmail:
         assert "line one" in result[0]["body_text"]
         assert "line two" in result[0]["body_text"]
         assert "nested" in result[0]["body_text"]
+
+
+class TestImapDateFormat:
+    def test_imap_date_uses_english_months(self):
+        """IMAP SINCE requires English month abbreviations (RFC 3501)."""
+        for month in range(1, 13):
+            dt = datetime(2026, month, 15, tzinfo=timezone.utc)
+            formatted = _imap_date(dt)
+            expected_months = [
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            ]
+            assert formatted == f"15-{expected_months[month - 1]}-2026"
+
+    def test_imap_date_pads_day(self):
+        dt = datetime(2026, 3, 5, tzinfo=timezone.utc)
+        assert _imap_date(dt) == "05-Mar-2026"
+
+    @patch.dict(os.environ, ENV, clear=False)
+    def test_search_criteria_uses_english_month(self):
+        """The SINCE criterion sent to the IMAP server must use English."""
+        client = _mock_imap_client()
+
+        with patch("agents.fetcher.imapclient.IMAPClient", return_value=client):
+            fetch_email(_make_config())
+
+        criteria = client.search.call_args[0][0]
+        since_value = criteria[criteria.index("SINCE") + 1]
+        month_abbr = since_value.split("-")[1]
+        assert month_abbr in {
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        }, f"Month abbreviation '{month_abbr}' is not valid English"
 
 
 class TestErrorHandling:
