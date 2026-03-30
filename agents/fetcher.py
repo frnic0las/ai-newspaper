@@ -23,6 +23,16 @@ logger = logging.getLogger(__name__)
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
+_IMAP_MONTHS = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+
+def _imap_date(dt: datetime) -> str:
+    """Format a datetime as dd-Mon-yyyy for IMAP SINCE (always English)."""
+    return f"{dt.day:02d}-{_IMAP_MONTHS[dt.month - 1]}-{dt.year}"
+
 
 def _strip_html(text: str) -> str:
     """Remove HTML tags, decode entities, and normalize whitespace."""
@@ -286,7 +296,7 @@ def fetch_email(config: Config) -> list[dict[str, Any]]:
 
     now = datetime.now(timezone.utc)
     cutoff = now.replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=1)
-    since_date = cutoff.strftime("%d-%b-%Y")
+    since_date = _imap_date(cutoff)
     results: list[dict[str, Any]] = []
     client: imapclient.IMAPClient | None = None
 
