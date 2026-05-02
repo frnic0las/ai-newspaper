@@ -33,8 +33,8 @@ No scrolling. No algorithm. No screen. Just ink on paper, every morning.
 │  agents/fetcher.py  │             │  agents/finance.py   │
 │                     │             │                      │
 │  ┌───────────────┐  │             │  yfinance API        │
-│  │ Bluesky MCP   │  │             │                      │
-│  │ (ATProtocol)  │  │             │  • Forex (EUR, GBP)  │
+│  │ Bluesky       │  │             │                      │
+│  │ (atproto SDK) │  │             │  • Forex (EUR, GBP)  │
 │  ├───────────────┤  │             │  • Commodities       │
 │  │ X/Twitter API │  │             │    (Gold, Silver,    │
 │  ├───────────────┤  │             │     Oil)             │
@@ -79,19 +79,17 @@ No scrolling. No algorithm. No screen. Just ink on paper, every morning.
 ## Prerequisites
 
 - Python 3.11+
-- Node.js 18+ (for Bluesky MCP server)
 - CUPS (pre-installed on macOS/Linux)
 - An [Anthropic API key](https://console.anthropic.com/)
 
 ## Quick Start
 ```bash
 # 1. Clone
-git clone https://github.com/YOUR_USERNAME/ai-newspaper.git
+git clone https://github.com/frnic0las/ai-newspaper.git
 cd ai-newspaper
 
 # 2. Install dependencies
 pip install -r requirements.txt
-npm install -g @brianellin/bsky-mcp-server
 
 # 3. Configure
 cp config.example.yaml config.yaml
@@ -162,8 +160,7 @@ ai-newspaper/
 │   ├── fetcher.py       # Content fetchers (Bluesky, RSS, Email)
 │   ├── editor.py        # AI curation & translation agent
 │   ├── finance.py       # Market data fetcher
-│   ├── renderer.py      # HTML/PDF renderer + CUPS print
-│   └── mcp_client.py    # MCP subprocess client helper
+│   └── renderer.py      # HTML/PDF renderer + CUPS print
 ├── templates/
 │   └── newspaper.html   # The Morning Proof Jinja2 template
 ├── output/              # Generated files (gitignored)
@@ -176,4 +173,4 @@ ai-newspaper/
 
 ## License
 
-MIT — Private use only. This project is designed for local, personal use and is not intended for public deployment.
+MIT
