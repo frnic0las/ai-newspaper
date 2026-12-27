@@ -1,4 +1,4 @@
-"""Pipeline orchestrator for The Morning Proof — ai-newspaper."""
+"""Pipeline orchestrator for La Crème de l'Info — ai-newspaper."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from agents.config import Config
 from agents.editor import edit_content
 from agents.fetcher import fetch_bluesky, fetch_email, fetch_substack
 from agents.finance import fetch_finance_data
+from agents.history import get_on_this_day
 from agents.layout import fit_to_pages
 from agents.renderer import html_to_pdf, print_pdf
 
@@ -69,6 +70,13 @@ async def run_pipeline(config: Config, dry_run: bool = False, pdf_only: bool = F
         )
         logger.info("Editor selected %d articles", total)
         logger.info("Step 3 done in %.1fs", time.monotonic() - t0)
+
+        # STEP 3b — MÉMOIRES DU PASSÉ (fact-checked against Wikipedia)
+        t0 = time.monotonic()
+        on_this_day = await _wrap_sync(get_on_this_day, config)
+        editor_output = {**editor_output, "on_this_day": on_this_day}
+        logger.info("Mémoires du passé: %d verified event(s)", len(on_this_day))
+        logger.info("Step 3b done in %.1fs", time.monotonic() - t0)
 
         # STEP 4 — RENDER HTML (fit to the configured page count)
         t0 = time.monotonic()

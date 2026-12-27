@@ -51,6 +51,7 @@ _PATCH_TARGETS = {
     "fetch_email": "agents.orchestrator.fetch_email",
     "fetch_finance_data": "agents.orchestrator.fetch_finance_data",
     "edit_content": "agents.orchestrator.edit_content",
+    "get_on_this_day": "agents.orchestrator.get_on_this_day",
     "fit_to_pages": "agents.orchestrator.fit_to_pages",
     "html_to_pdf": "agents.orchestrator.html_to_pdf",
     "print_pdf": "agents.orchestrator.print_pdf",
@@ -62,6 +63,7 @@ _DEFAULTS = {
     "fetch_email": lambda: MagicMock(return_value=[{"title": "Email article"}]),
     "fetch_finance_data": lambda: AsyncMock(return_value=MINIMAL_FINANCE),
     "edit_content": lambda: AsyncMock(return_value=MINIMAL_EDITOR_OUTPUT),
+    "get_on_this_day": lambda: MagicMock(return_value=[]),
     "fit_to_pages": lambda: AsyncMock(
         return_value=(Path("output/latest.html"), MINIMAL_EDITOR_OUTPUT)
     ),

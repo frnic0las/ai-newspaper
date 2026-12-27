@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents.config import Config, HistoryConfig, NewspaperConfig, ScheduleConfig
-from agents.editor import _validate_on_this_day, edit_content
+from agents.editor import edit_content
 
 VALID_RESPONSE = {
     "must_reads": [
@@ -221,85 +221,34 @@ async def test_system_prompt_contains_language(mock_anthropic_cls):
 
 @pytest.mark.asyncio
 @patch("agents.editor.anthropic.Anthropic")
-async def test_system_prompt_contains_country_and_continent(mock_anthropic_cls):
+async def test_system_prompt_no_longer_generates_history(mock_anthropic_cls):
+    """'Mémoires du passé' is built and fact-checked by agents.history, not here."""
     mock_client = MagicMock()
     mock_anthropic_cls.return_value = mock_client
     mock_client.messages.create.return_value = _mock_response(
         json.dumps(VALID_RESPONSE)
     )
 
-    await edit_content([], {}, _make_config(country="Germany", continent="Europe"))
+    await edit_content([], {}, _make_config())
 
-    call_kwargs = mock_client.messages.create.call_args
-    system_prompt = call_kwargs.kwargs["system"]
-    assert "Germany" in system_prompt
-    assert "Europe" in system_prompt
+    system_prompt = mock_client.messages.create.call_args.kwargs["system"]
+    assert "on_this_day" not in system_prompt
+    assert "HISTORICAL EVENTS" not in system_prompt
 
 
 @pytest.mark.asyncio
 @patch("agents.editor.anthropic.Anthropic")
-async def test_on_this_day_in_response_schema(mock_anthropic_cls):
+async def test_system_prompt_has_no_article_floor(mock_anthropic_cls):
+    """The prompt must not push the editor to pad the edition (#53)."""
     mock_client = MagicMock()
     mock_anthropic_cls.return_value = mock_client
     mock_client.messages.create.return_value = _mock_response(
         json.dumps(VALID_RESPONSE)
     )
 
-    result = await edit_content([], {}, _make_config())
+    await edit_content([], {}, _make_config())
 
-    assert "on_this_day" in result
-    assert len(result["on_this_day"]) == 3
-    for event in result["on_this_day"]:
-        assert "year" in event
-        assert "headline" in event
-        assert "description" in event
-        assert event["scope"] in ("country", "continent", "world")
-
-
-@pytest.mark.asyncio
-@patch("agents.editor.anthropic.Anthropic")
-async def test_retry_on_invalid_scopes(mock_anthropic_cls):
-    """Retry is triggered when on_this_day has duplicate or missing scopes."""
-    mock_client = MagicMock()
-    mock_anthropic_cls.return_value = mock_client
-
-    bad_response = {
-        **VALID_RESPONSE,
-        "on_this_day": [
-            {"year": 1977, "headline": "A", "description": "D", "scope": "world"},
-            {"year": 1985, "headline": "B", "description": "D", "scope": "continent"},
-            {"year": 2001, "headline": "C", "description": "D", "scope": "world"},
-        ],
-    }
-    mock_client.messages.create.side_effect = [
-        _mock_response(json.dumps(bad_response)),
-        _mock_response(json.dumps(VALID_RESPONSE)),
-    ]
-
-    result = await edit_content([], {}, _make_config())
-
-    assert result == VALID_RESPONSE
-    assert mock_client.messages.create.call_count == 2
-
-
-@pytest.mark.asyncio
-@patch("agents.editor.anthropic.Anthropic")
-async def test_raises_after_max_retries_invalid_scopes(mock_anthropic_cls):
-    """RuntimeError after all retries if scopes never become valid."""
-    mock_client = MagicMock()
-    mock_anthropic_cls.return_value = mock_client
-
-    bad_response = {
-        **VALID_RESPONSE,
-        "on_this_day": [
-            {"year": 1977, "headline": "A", "description": "D", "scope": "country"},
-            {"year": 1985, "headline": "B", "description": "D", "scope": "country"},
-            {"year": 2001, "headline": "C", "description": "D", "scope": "country"},
-        ],
-    }
-    mock_client.messages.create.return_value = _mock_response(json.dumps(bad_response))
-
-    with pytest.raises(RuntimeError, match="failed after 3 retries"):
-        await edit_content([], {}, _make_config())
-
-    assert mock_client.messages.create.call_count == 3
+    system_prompt = mock_client.messages.create.call_args.kwargs["system"]
+    assert "minimum" not in system_prompt.split("4b.")[0]
+    assert "expand summaries" not in system_prompt
+    assert "recto-verso" in system_prompt

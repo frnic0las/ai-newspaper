@@ -1,11 +1,10 @@
-"""AI Editor agent — curation, deduplication, translation for The Morning Proof."""
+"""AI Editor agent — curation, deduplication, translation for La Crème de l'Info."""
 
 from __future__ import annotations
 
 import json
 import logging
 from collections import Counter
-from datetime import datetime, timezone
 
 import anthropic
 
@@ -14,7 +13,7 @@ from agents.config import Config
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """\
-You are the editor-in-chief of "The Morning Proof", a private daily \
+You are the editor-in-chief of "La Crème de l'Info", a private daily \
 newspaper. Your job is to transform raw content collected from the \
 user's trusted sources into a concise, high-quality newspaper.
 
@@ -65,20 +64,6 @@ RULES:
    - A summary in {language} with journalistic angle, following the LENGTH rule
    - source_type badge (bluesky/x/substack/email)
    - source_handle or feed_name
-10. HISTORICAL EVENTS ("Mémoires du passé"): generate exactly 3 significant \
-   historical events that occurred on today's date ({today_date}) within the \
-   last 100 years. Use ONLY real, verified historical facts. \
-   Return them in this EXACT order in the on_this_day array:
-   - on_this_day[0]: scope "country" — The first event MUST have taken place \
-     in {country}. If no major event occurred in {country} on this date, \
-     pick a lesser-known but real event.
-   - on_this_day[1]: scope "continent" — The second event MUST have taken \
-     place in {continent} (excluding {country}).
-   - on_this_day[2]: scope "world" — The third event MUST be from outside \
-     {continent}.
-   Each event must include the year, a short headline, a 1-2 sentence \
-   description, and a scope value that is exactly one of: "country", \
-   "continent", "world" — one of each, no duplicates.
 
 Respond with valid JSON only, no markdown fences, no preamble.
 Use this exact schema:
@@ -99,14 +84,6 @@ Use this exact schema:
     "Long Reads": [],
     "Brèves": []
   }},
-  "on_this_day": [
-    {{
-      "year": 1969,
-      "headline": "string",
-      "description": "string",
-      "scope": "country|continent|world"
-    }}
-  ],
   "edition_note": "string"
 }}
 """
@@ -114,25 +91,6 @@ Use this exact schema:
 MAX_RETRIES = 3
 CONDENSE_RETRIES = 2
 EDITOR_MODEL = "claude-sonnet-4-6"
-_REQUIRED_SCOPES = {"country", "continent", "world"}
-
-
-class _InvalidScopesError(Exception):
-    """Raised when on_this_day scopes are not exactly {country, continent, world}."""
-
-
-def _validate_on_this_day(data: dict) -> None:
-    """Validate that on_this_day contains exactly 3 events with correct scopes."""
-    events = data.get("on_this_day", [])
-    if len(events) != 3:
-        raise _InvalidScopesError(
-            f"Expected 3 on_this_day events, got {len(events)}"
-        )
-    scopes = {e.get("scope") for e in events}
-    if scopes != _REQUIRED_SCOPES:
-        raise _InvalidScopesError(
-            f"Expected scopes {_REQUIRED_SCOPES}, got {scopes}"
-        )
 
 
 def _parse_json(text: str) -> dict:
@@ -169,16 +127,10 @@ async def edit_content(
     """
     pages = config.newspaper.pages
     language = config.newspaper.language
-    country = config.newspaper.history.country
-    continent = config.newspaper.history.continent
-    today_date = datetime.now(timezone.utc).strftime("%d %B")
 
     system = SYSTEM_PROMPT.format(
         pages=pages,
         language=language,
-        today_date=today_date,
-        country=country,
-        continent=continent,
     )
 
     user_message = json.dumps(
@@ -199,9 +151,7 @@ async def edit_content(
                 messages=messages,
             )
             text = response.content[0].text
-            parsed = _parse_json(text)
-            _validate_on_this_day(parsed)
-            return parsed
+            return _parse_json(text)
         except json.JSONDecodeError:
             logger.warning("Invalid JSON on attempt %d, retrying", attempt)
             messages = [
@@ -213,19 +163,6 @@ async def edit_content(
                     "Please respond with valid JSON only, no markdown fences, no preamble.",
                 },
             ]
-        except _InvalidScopesError as exc:
-            logger.warning("Invalid on_this_day scopes on attempt %d: %s", attempt, exc)
-            messages = [
-                {"role": "user", "content": user_message},
-                {"role": "assistant", "content": text},
-                {
-                    "role": "user",
-                    "content": "The on_this_day array has incorrect scopes. "
-                    "You MUST return exactly 3 events with scopes "
-                    '"country", "continent", "world" — one of each, no duplicates. '
-                    "Please fix and respond with valid JSON only.",
-                },
-            ]
         except anthropic.APIError as exc:
             logger.warning("API error on attempt %d: %s", attempt, exc)
             if attempt == MAX_RETRIES:
@@ -233,9 +170,7 @@ async def edit_content(
                     f"Editor failed after {MAX_RETRIES} retries: {exc}"
                 ) from exc
 
-    raise RuntimeError(
-        f"Editor failed after {MAX_RETRIES} retries: invalid JSON or scopes"
-    )
+    raise RuntimeError(f"Editor failed after {MAX_RETRIES} retries: invalid JSON")
 
 
 CONDENSE_PROMPT = """\
