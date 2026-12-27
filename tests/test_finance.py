@@ -105,12 +105,13 @@ class TestDeltaAndDirection:
 
     def test_direction_flat(self):
         config = _make_config([AssetConfig("TEST", "Test", "Forex")])
-        with patch("agents.finance.yf.Ticker", return_value=_mock_ticker(100.0, 100.0)):
+        with patch("agents.finance.yf.Ticker", return_value=_mock_ticker(100.03, 100.0)):
             result = asyncio.run(fetch_finance_data(config))
 
         asset = result["Forex"][0]
-        assert asset["delta_pct"] == 0.0
+        assert asset["delta_pct"] == 0.03
         assert asset["direction"] == "flat"
+        assert asset["market_closed"] is False
 
     def test_delta_pct_rounded_to_2_decimals(self):
         config = _make_config([AssetConfig("TEST", "Test", "Forex")])
@@ -155,6 +156,39 @@ class TestPreviousClose:
         asset = result["Forex"][0]
         # Should use yesterday's close (99.0), not today's (9999.0)
         assert asset["previous_close"] == 99.0
+
+
+class TestMarketClosed:
+    def test_closed_market_shows_last_session_move(self):
+        """Weekend/holiday: live price == last close → compare the last two sessions."""
+        config = _make_config([AssetConfig("TEST", "Test", "Indices")])
+        # history closes: 99.0 then 100.0; live price is the last close
+        with patch("agents.finance.yf.Ticker", return_value=_mock_ticker(100.0, 100.0)):
+            result = asyncio.run(fetch_finance_data(config))
+
+        asset = result["Indices"][0]
+        assert asset["market_closed"] is True
+        assert asset["previous_close"] == 99.0
+        assert asset["current_price"] == 100.0
+        assert asset["delta_pct"] == round(1 / 99 * 100, 2)
+        assert asset["direction"] == "up"
+
+    def test_closed_market_with_single_session_is_flat(self):
+        config = _make_config([AssetConfig("TEST", "Test", "Indices")])
+        today = datetime.now(timezone.utc).date()
+        hist = pd.DataFrame(
+            {"Close": [100.0]},
+            index=pd.DatetimeIndex([pd.Timestamp(today - timedelta(days=1), tz="UTC")], name="Date"),
+        )
+        ticker = MagicMock()
+        ticker.fast_info.last_price = 100.0
+        ticker.history.return_value = hist
+        with patch("agents.finance.yf.Ticker", return_value=ticker):
+            result = asyncio.run(fetch_finance_data(config))
+
+        asset = result["Indices"][0]
+        assert asset["market_closed"] is True
+        assert asset["delta_pct"] == 0.0
 
 
 class TestErrorHandling:

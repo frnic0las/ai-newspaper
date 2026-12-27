@@ -47,7 +47,8 @@ RULES:
    - Include ALL articles regardless of score (override minimum 6); \
      minor items go to Brèves
 5. FINANCE: never include content that duplicates what the finance
-   section already shows (prices, % changes).
+   section already shows (prices, % changes). finance_data is context
+   only: never write an article based on it.
 6. LANGUAGE: write everything in {language}. Translate source content
    naturally — not literally. Use the tone of a quality newspaper.
 7. HIERARCHY: select exactly 3 must-read articles (highest scores).
