@@ -10,7 +10,10 @@ import pytest
 import requests
 
 from agents.config import Config, HistoryConfig, NewspaperConfig, ScheduleConfig
+from bs4 import BeautifulSoup
+
 from agents.history import (
+    _own_text,
     _valid_candidates,
     day_page_title,
     get_on_this_day,
@@ -103,6 +106,33 @@ def test_parse_keeps_main_link_not_year_link():
     assert ENTRIES[0]["link"] == "Basilique Sainte-Sophie"
     assert _entry(1945)["link"] == "Fonds monétaire international"
     assert _entry(1831)["section"] == "Sciences et techniques"
+
+
+def _li_text(html: str) -> str:
+    return _own_text(BeautifulSoup(html, "html.parser").find("li"))[0]
+
+
+def test_numeric_exponent_is_kept():
+    text = _li_text(
+        "<li>1986 : le réseau atteint 10<sup>6</sup> abonnés et 10<sup>−3</sup> s de latence."
+        '<sup class="reference"><a href="#cite_note-2">[2]</a></sup></li>'
+    )
+    assert text == "1986 : le réseau atteint 10^6 abonnés et 10^−3 s de latence."
+
+
+def test_ordinals_are_glued_to_their_number():
+    text = _li_text(
+        '<li>1801 : le 1<sup>er</sup> janvier, début du <abbr class="abbr">'
+        '<span class="romain">XIX</span><sup style="font-size:72%">e</sup></abbr> siècle.</li>'
+    )
+    assert text == "1801 : le 1er janvier, début du XIXe siècle."
+
+
+def test_other_sup_text_is_kept_as_a_word():
+    text = _li_text(
+        '<li>1990 : un fait<sup class="need_ref_tag"><a href="/wiki/Aide:R">réf. nécessaire</a></sup> ici.</li>'
+    )
+    assert text == "1990 : un fait réf. nécessaire ici."
 
 
 # ── history file ────────────────────────────────────────────────────────────
@@ -307,3 +337,11 @@ def test_war_rule_in_prompt_during_cooldown(mock_cls, _entries, _extract, tmp_pa
 @patch("agents.history.fetch_day_entries", side_effect=AttributeError("unexpected"))
 def test_unexpected_error_never_breaks_the_edition(_entries, tmp_path):
     assert get_on_this_day(_config(), DAY, tmp_path / "history.json") == []
+
+
+def test_select_never_uses_the_same_entry_for_two_scopes():
+    # The model proposes the 1945 entry for both "continent" and "world".
+    candidates = [_cand(1945, "continent"), _cand(1945, "world"), _cand(1831, "world")]
+    ok = {"supported": True, "in_scope": True, "war_related": False}
+    events = select_events(candidates, {0: ok, 1: ok, 2: ok}, allow_war=True)
+    assert [(e["scope"], e["year"]) for e in events] == [("continent", 1945), ("world", 1831)]

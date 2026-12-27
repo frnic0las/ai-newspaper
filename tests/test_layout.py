@@ -109,6 +109,108 @@ def test_same_articles_rejects_changed_must_reads():
     assert not _same_articles(before, after)
 
 
+def _with_figures() -> dict:
+    """An edition whose first Tech article carries figures."""
+    edition = _edition(6)
+    article = edition["sections"]["Tech & IA"][0]
+    article["deck"] = "Le chiffre d'affaires atteint 1\u00a0234,5 millions d'euros."
+    article["summary"] = "La hausse est de 3,5 % sur un an, avec 12 000 clients en 2026."
+    return edition
+
+
+def test_same_articles_rejects_missing_summary():
+    before = _edition(6)
+    after = copy.deepcopy(before)
+    del after["sections"]["Tech & IA"][0]["summary"]
+    assert not _same_articles(before, after)
+
+
+def test_same_articles_rejects_empty_deck():
+    before = _edition(6)
+    after = copy.deepcopy(before)
+    after["sections"]["Finance & Macro"][0]["deck"] = "  "
+    assert not _same_articles(before, after)
+
+
+def test_same_articles_rejects_move_to_breves_without_deck():
+    before = _edition(6)
+    before["sections"]["Tech & IA"][0]["deck"] = ""
+    after = copy.deepcopy(before)
+    after["sections"]["Brèves"].append(after["sections"]["Tech & IA"].pop(0))
+    assert not _same_articles(before, after)
+
+
+def test_same_articles_rejects_changed_source():
+    before = _edition(6)
+    after = copy.deepcopy(before)
+    after["sections"]["Tech & IA"][0]["source_handle"] = "other.example"
+    assert not _same_articles(before, after)
+    after = copy.deepcopy(before)
+    after["must_reads"][0]["source_type"] = "email"
+    assert not _same_articles(before, after)
+
+
+def test_same_articles_rejects_altered_number():
+    before = _with_figures()
+    after = copy.deepcopy(before)
+    after["sections"]["Tech & IA"][0]["summary"] = "La hausse est de 3,8 % sur un an."
+    assert not _same_articles(before, after)
+
+
+def test_same_articles_rejects_number_taken_from_another_article():
+    before = _with_figures()
+    after = copy.deepcopy(before)
+    after["sections"]["Tech & IA"][1]["summary"] = "Une hausse de 3,5 %."
+    assert not _same_articles(before, after)
+
+
+def test_same_articles_accepts_reformatted_numbers():
+    before = _with_figures()
+    after = copy.deepcopy(before)
+    article = after["sections"]["Tech & IA"][0]
+    article["deck"] = "Chiffre d'affaires : 1234.5 M€."
+    article["summary"] = "Hausse de 3.5 %, 12\u202f000 clients (2026)."
+    assert _same_articles(before, after)
+
+
+def test_same_articles_rejects_new_number_in_edition_note():
+    before = _with_figures()
+    after = copy.deepcopy(before)
+    after["edition_note"] = "Édition de 14 articles."
+    assert not _same_articles(before, after)
+    after["edition_note"] = "Une édition marquée par 12 000 clients."
+    assert _same_articles(before, after)
+
+
+def test_same_articles_handles_duplicate_headlines():
+    before = _edition(6)
+    first, second = before["sections"]["Tech & IA"][:2]
+    second["headline"] = first["headline"]
+    first["summary"] = "Bilan : 40 % de hausse."
+    second["summary"] = "Bilan : 7 nouveaux sites."
+    swapped = copy.deepcopy(before)
+    tech = swapped["sections"]["Tech & IA"]
+    tech[0], tech[1] = tech[1], tech[0]
+    assert _same_articles(before, swapped)
+    altered = copy.deepcopy(before)
+    altered["sections"]["Tech & IA"][1]["summary"] = "Bilan : 70 nouveaux sites."
+    assert not _same_articles(before, altered)
+
+
+def test_same_articles_handles_non_dict_items():
+    before = _edition(6)
+    after = copy.deepcopy(before)
+    after["sections"]["Brèves"].append("not an article")
+    assert not _same_articles(before, after)
+    after = copy.deepcopy(before)
+    after["sections"]["Brèves"] = "not a list"
+    assert not _same_articles(before, after)
+    assert not _same_articles(before, ["not", "a", "dict"])
+    broken = copy.deepcopy(before)
+    broken["sections"]["Brèves"].append(42)
+    assert _same_articles(broken, copy.deepcopy(before))
+
+
 # ── condense_content ────────────────────────────────────────────────────────
 
 
@@ -141,6 +243,23 @@ async def test_condense_rejects_dropped_articles(mock_anthropic_cls):
     edition = _edition(6)
     bad = copy.deepcopy(edition)
     bad["sections"]["Tech & IA"] = []
+    payload = {k: bad[k] for k in ("must_reads", "sections", "edition_note")}
+    mock_client = MagicMock()
+    mock_anthropic_cls.return_value = mock_client
+    mock_client.messages.create.return_value = _mock_response(json.dumps(payload))
+
+    result = await condense_content(edition, 3, _config())
+
+    assert result is None
+    assert mock_client.messages.create.call_count == 2  # retried once
+
+
+@pytest.mark.asyncio
+@patch("agents.editor.anthropic.Anthropic")
+async def test_condense_rejects_altered_figures(mock_anthropic_cls):
+    edition = _with_figures()
+    bad = copy.deepcopy(edition)
+    bad["sections"]["Tech & IA"][0]["summary"] = "La hausse est de 5 % sur un an."
     payload = {k: bad[k] for k in ("must_reads", "sections", "edition_note")}
     mock_client = MagicMock()
     mock_anthropic_cls.return_value = mock_client

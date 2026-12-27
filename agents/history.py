@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 import requests
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 from agents.config import Config
 from agents.editor import EDITOR_MODEL, _parse_json
@@ -67,6 +67,8 @@ _STOP_SECTIONS = (
     "voir aussi",
 )
 _YEAR_RE = re.compile(r"^(\d{1,4})(\s*av\.?\s*J\.?-C\.?)?\s*:\s*(.*)$", re.DOTALL)
+_ORDINAL_SUP = re.compile(r"[^\W\d_]{1,4}")  # er, re, e, nd…
+_EXPONENT_SUP = re.compile(r"[-−]?\d+")
 _NOT_EVENT_LINK = re.compile(
     r"^(\d{1,4}( av\. J\.-C\.)?|\d{1,4} en .*|(\d{1,2}|1er) \w+|[IVXLC]+e siècle.*|.*siècle)$"
 )
@@ -105,6 +107,27 @@ def _clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _inline_sup(sup: Tag) -> None:
+    """Replace a <sup> by its text, glued to the previous word.
+
+    Ordinals stay readable ("1<sup>er</sup>" → "1er", "XIX<sup>e</sup>" →
+    "XIXe") and numeric exponents keep their meaning ("10<sup>6</sup>" →
+    "10^6"). Any other <sup> keeps its text as a separate word.
+    """
+    text = _clean_text(sup.get_text(""))
+    if _EXPONENT_SUP.fullmatch(text):
+        text = "^" + text
+    elif not _ORDINAL_SUP.fullmatch(text):
+        sup.unwrap()
+        return
+    previous = sup.find_previous(string=True)
+    if type(previous) is NavigableString:
+        previous.replace_with(str(previous) + text)
+        sup.decompose()
+    else:
+        sup.replace_with(text)
+
+
 def _own_text(li: Tag) -> tuple[str, str | None]:
     """Return the text of a list item without its nested lists, and its main link."""
     clone = BeautifulSoup(str(li), "html.parser").find("li")
@@ -112,8 +135,10 @@ def _own_text(li: Tag) -> tuple[str, str | None]:
         return "", None
     for nested in clone.find_all(["ul", "ol"]):
         nested.decompose()
-    for ref in clone.find_all(["sup", "style"]):
-        ref.decompose()
+    for removed in clone.find_all("style") + clone.find_all("sup", class_="reference"):
+        removed.decompose()
+    for sup in clone.find_all("sup"):
+        _inline_sup(sup)
     link = None
     for a in clone.find_all("a"):
         title = a.get("title") or ""
@@ -399,12 +424,17 @@ def select_events(
     verdicts: dict[int, dict],
     allow_war: bool,
 ) -> list[dict]:
-    """Pick one verified candidate per scope, at most one war-related event."""
+    """Pick one verified candidate per scope, at most one war-related event.
+
+    A Wikipedia entry is used once: the same event is never printed twice
+    under two scopes.
+    """
     selected: list[dict] = []
+    used_entries: set[int] = set()
     war_used = not allow_war
     for scope in SCOPES:
         for i, cand in enumerate(candidates):
-            if cand["scope"] != scope:
+            if cand["scope"] != scope or cand["entry"]["id"] in used_entries:
                 continue
             verdict = verdicts.get(i, {})
             if verdict.get("supported") is not True or verdict.get("in_scope") is not True:
@@ -413,6 +443,7 @@ def select_events(
             if is_war and war_used:
                 continue
             war_used = war_used or is_war
+            used_entries.add(cand["entry"]["id"])
             selected.append(
                 {
                     "year": cand["year"],

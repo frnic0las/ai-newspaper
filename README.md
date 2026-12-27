@@ -143,9 +143,10 @@ IMAP_PASSWORD=...
 
 `newspaper.pages` (2 by default, one sheet printed recto-verso) is a hard
 limit. After rendering, the PDF pages are counted. If the edition overflows,
-the editor is asked to condense the text — every article is kept and the
-result is checked for dropped or renamed headlines — and, as a last resort,
-a tighter typography is applied.
+the editor is asked to condense the text, and, as a last resort, a tighter
+typography is applied. A condensed answer is rejected (and the previous text
+kept) if any article was dropped or renamed, lost its deck or summary, changed
+source, or contains a number that is not in the original article.
 
 ## "Mémoires du passé" — no unverified facts
 
@@ -154,7 +155,7 @@ Historical events are never generated from the model's memory alone:
 1. The French Wikipedia page of the day (e.g. "27 décembre") is fetched and
    parsed.
 2. The model picks one candidate per scope (country / continent / world) among
-   those entries, with diversity rules: varied themes and eras, at most one
+   those entries (each entry is used once), with diversity rules: varied themes and eras, at most one
    war or military event per edition and none if one was printed in the
    previous 3 editions, nothing printed in the last 365 days.
 3. A separate fact-checking call verifies each candidate against the Wikipedia

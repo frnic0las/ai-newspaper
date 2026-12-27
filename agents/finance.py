@@ -22,9 +22,13 @@ def _fetch_asset(symbol: str, label: str, category: str) -> dict[str, Any]:
     try:
         ticker = yf.Ticker(symbol)
         current_price = float(ticker.fast_info.last_price)
+        if not math.isfinite(current_price):
+            raise ValueError("Live price is not a finite number")
 
-        # Fetch the last daily sessions (10 days covers weekends and holidays)
+        # Fetch the last daily sessions (10 days covers weekends and holidays).
+        # yfinance can return a NaN close for a session: drop those rows.
         hist = ticker.history(period="10d", interval="1d", auto_adjust=True)
+        hist = hist.dropna(subset=["Close"])
 
         # Drop today's incomplete session if present
         today = datetime.now(timezone.utc).date()
