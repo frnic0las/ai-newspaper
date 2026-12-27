@@ -120,7 +120,7 @@
     display: flex;
     justify-content: space-between;
     font-family: "Helvetica Neue", "Arial", sans-serif;
-    font-size: 7.5pt;
+    font-size: 7pt;
     line-height: 1.6;
     border-bottom: 1px dotted var(--rule-light);
   }
@@ -131,19 +131,38 @@
     white-space: nowrap;
   }
 
+  .fin-prev {
+    text-align: right;
+    min-width: 42px;
+    color: var(--ink-faint);
+    white-space: nowrap;
+  }
+
   .fin-price {
     text-align: right;
-    min-width: 55px;
+    min-width: 42px;
     color: var(--ink-light);
     white-space: nowrap;
   }
 
   .fin-delta {
     text-align: right;
-    min-width: 50px;
+    min-width: 44px;
     font-weight: 600;
     white-space: nowrap;
   }
+
+  .finance-head {
+    font-size: 5.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--ink-faint);
+    border-bottom: none;
+    line-height: 1.2;
+  }
+
+  .finance-head .fin-delta,
+  .finance-head .fin-price { font-weight: 400; color: var(--ink-faint); }
 
   .fin-delta.up { color: #1a7a2f; }
   .fin-delta.down { color: #b91c1c; }
@@ -423,9 +442,25 @@
       font-size: 36pt;
     }
   }
+
+  /* ── COMPACT LAYOUTS (only used when the edition overflows) ── */
+  body.compact-1 { font-size: 8.6pt; line-height: 1.38; }
+  body.compact-1 .article-body { font-size: 8pt; line-height: 1.38; }
+  body.compact-1 .article-dek { font-size: 7.6pt; }
+  body.compact-1 .article-headline.lg { font-size: 12.5pt; }
+  body.compact-1 .article-headline.md { font-size: 9.5pt; }
+  body.compact-1 .on-this-day-desc { font-size: 7.2pt; }
+
+  body.compact-2 { font-size: 8.2pt; line-height: 1.32; }
+  body.compact-2 .article-body { font-size: 7.6pt; line-height: 1.32; }
+  body.compact-2 .article-dek { font-size: 7.2pt; }
+  body.compact-2 .article-headline.lg { font-size: 11.5pt; }
+  body.compact-2 .article-headline.md { font-size: 9pt; }
+  body.compact-2 .on-this-day-desc { font-size: 7pt; }
+  body.compact-2 .masthead-title { font-size: 30pt; }
 </style>
 </head>
-<body>
+<body{% if compact_level %} class="compact-{{ compact_level }}"{% endif %}>
 
 <!-- ── MASTHEAD ── -->
 <header class="masthead">
@@ -437,22 +472,29 @@
 <div class="finance-bar">
   <div class="finance-header">
     <span>Marchés &amp; Finance</span>
-    <span class="timestamp">Généré le {{ generated_at }}</span>
+    <span class="timestamp">{% if markets_closed %}* marché fermé : variation de la dernière séance · {% endif %}Généré le {{ generated_at }}</span>
   </div>
   <div class="finance-grid">
     {% for category, assets in finance.items() %}
     <div class="finance-category">
       <div class="finance-cat-title">{{ category }}</div>
+      <div class="finance-row finance-head">
+        <span class="fin-name"></span>
+        <span class="fin-prev">Clôture</span>
+        <span class="fin-price">Actuel</span>
+        <span class="fin-delta">Var.</span>
+      </div>
       {% for asset in assets %}
       <div class="finance-row">
         <span class="fin-name">{{ asset.label }}</span>
+        <span class="fin-prev">{{ asset.get("previous_close") | price }}</span>
         <span class="fin-price">
-          {% if asset.current_price %}{{ asset.current_price | usfmt }}{% else %}—{% endif %}
+          {% if asset.current_price %}{{ asset.current_price | price }}{% else %}—{% endif %}
         </span>
         <span class="fin-delta {{ asset.direction }}">
           {% if asset.delta_pct %}
             {% if asset.direction == 'up' %}▲{% elif asset.direction == 'down' %}▼{% else %}—{% endif %}
-            {{ asset.delta_pct | abs | usfmt }}%
+            {{ asset.delta_pct | abs | usfmt }}%{% if asset.market_closed %}*{% endif %}
           {% else %}—{% endif %}
         </span>
       </div>

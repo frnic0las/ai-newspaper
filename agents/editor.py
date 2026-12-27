@@ -1,10 +1,13 @@
-"""AI Editor agent — curation, deduplication, translation for The Morning Proof."""
+"""AI Editor agent — curation, deduplication, translation for La Crème de l'Info."""
 
 from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+import re
+from collections import Counter, defaultdict
+from decimal import Decimal
+from typing import Any
 
 import anthropic
 
@@ -13,7 +16,7 @@ from agents.config import Config
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """\
-You are the editor-in-chief of "The Morning Proof", a private daily \
+You are the editor-in-chief of "La Crème de l'Info", a private daily \
 newspaper. Your job is to transform raw content collected from the \
 user's trusted sources into a concise, high-quality newspaper.
 
@@ -25,11 +28,16 @@ RULES:
    Merge complementary angles into one article when relevant.
 3. SCORING: score each item 1-10 on: depth, originality, substance.
    Discard items scoring below 6. Discard items under 3 sentences.
-4. VOLUME: the final newspaper must fill between 1.5 and {pages} A4 pages \
-   when printed. For {pages}=2, select 12-15 articles minimum. \
-   Prefer longer summaries (6-8 sentences) for must-reads and lead articles. \
-   Short articles (Brèves) should be 3-4 sentences minimum. \
-   Never truncate content to fit — expand summaries if needed to fill pages.
+4. LENGTH: the newspaper is printed on {pages} A4 pages at most \
+   (one sheet printed recto-verso). Keep every item worth reading — \
+   never drop news to save space — but write tightly: \
+   - must-read deck: 1 sentence, max 30 words \
+   - first article of each section: summary of 4-6 sentences, max 110 words \
+   - other articles: summary of 2-4 sentences, max 70 words \
+   - Brèves: deck of 1 sentence (max 25 words), summary of 1 sentence \
+   - edition_note: 2 sentences max \
+   The layout engine counts pages after rendering and will ask you to \
+   condense the text if the edition is too long.
 4b. EMAIL NEWSLETTERS: \
    Email items contain newsletter content. For each distinct \
    article or section in the email: \
@@ -39,9 +47,11 @@ RULES:
      text. Do not add external context or information. \
    - Remove only: personal greetings, sponsor sections, \
      and raw price tables \
-   - Include ALL articles regardless of score (override minimum 6)
+   - Include ALL articles regardless of score (override minimum 6); \
+     minor items go to Brèves
 5. FINANCE: never include content that duplicates what the finance
-   section already shows (prices, % changes).
+   section already shows (prices, % changes). finance_data is context
+   only: never write an article based on it.
 6. LANGUAGE: write everything in {language}. Translate source content
    naturally — not literally. Use the tone of a quality newspaper.
 7. HIERARCHY: select exactly 3 must-read articles (highest scores).
@@ -51,27 +61,13 @@ RULES:
    - Tech & IA
    - Finance & Macro
    - Long Reads
-   - Brèves (short items, max 3 sentences each)
+   - Brèves (short items: headline + one-sentence deck)
 9. For each article write:
    - A compelling headline in {language}
    - A deck (1 sentence subtitle) in {language}
-   - A summary of 3-8 sentences in {language} with journalistic angle
+   - A summary in {language} with journalistic angle, following the LENGTH rule
    - source_type badge (bluesky/x/substack/email)
    - source_handle or feed_name
-10. HISTORICAL EVENTS ("Mémoires du passé"): generate exactly 3 significant \
-   historical events that occurred on today's date ({today_date}) within the \
-   last 100 years. Use ONLY real, verified historical facts. \
-   Return them in this EXACT order in the on_this_day array:
-   - on_this_day[0]: scope "country" — The first event MUST have taken place \
-     in {country}. If no major event occurred in {country} on this date, \
-     pick a lesser-known but real event.
-   - on_this_day[1]: scope "continent" — The second event MUST have taken \
-     place in {continent} (excluding {country}).
-   - on_this_day[2]: scope "world" — The third event MUST be from outside \
-     {continent}.
-   Each event must include the year, a short headline, a 1-2 sentence \
-   description, and a scope value that is exactly one of: "country", \
-   "continent", "world" — one of each, no duplicates.
 
 Respond with valid JSON only, no markdown fences, no preamble.
 Use this exact schema:
@@ -92,38 +88,13 @@ Use this exact schema:
     "Long Reads": [],
     "Brèves": []
   }},
-  "on_this_day": [
-    {{
-      "year": 1969,
-      "headline": "string",
-      "description": "string",
-      "scope": "country|continent|world"
-    }}
-  ],
   "edition_note": "string"
 }}
 """
 
 MAX_RETRIES = 3
-_REQUIRED_SCOPES = {"country", "continent", "world"}
-
-
-class _InvalidScopesError(Exception):
-    """Raised when on_this_day scopes are not exactly {country, continent, world}."""
-
-
-def _validate_on_this_day(data: dict) -> None:
-    """Validate that on_this_day contains exactly 3 events with correct scopes."""
-    events = data.get("on_this_day", [])
-    if len(events) != 3:
-        raise _InvalidScopesError(
-            f"Expected 3 on_this_day events, got {len(events)}"
-        )
-    scopes = {e.get("scope") for e in events}
-    if scopes != _REQUIRED_SCOPES:
-        raise _InvalidScopesError(
-            f"Expected scopes {_REQUIRED_SCOPES}, got {scopes}"
-        )
+CONDENSE_RETRIES = 2
+EDITOR_MODEL = "claude-sonnet-4-6"
 
 
 def _parse_json(text: str) -> dict:
@@ -160,16 +131,10 @@ async def edit_content(
     """
     pages = config.newspaper.pages
     language = config.newspaper.language
-    country = config.newspaper.history.country
-    continent = config.newspaper.history.continent
-    today_date = datetime.now(timezone.utc).strftime("%d %B")
 
     system = SYSTEM_PROMPT.format(
         pages=pages,
         language=language,
-        today_date=today_date,
-        country=country,
-        continent=continent,
     )
 
     user_message = json.dumps(
@@ -184,15 +149,13 @@ async def edit_content(
         logger.info("Editor API call attempt %d/%d", attempt, MAX_RETRIES)
         try:
             response = client.messages.create(
-                model="claude-sonnet-4-6",
+                model=EDITOR_MODEL,
                 max_tokens=8192,
                 system=system,
                 messages=messages,
             )
             text = response.content[0].text
-            parsed = _parse_json(text)
-            _validate_on_this_day(parsed)
-            return parsed
+            return _parse_json(text)
         except json.JSONDecodeError:
             logger.warning("Invalid JSON on attempt %d, retrying", attempt)
             messages = [
@@ -204,19 +167,6 @@ async def edit_content(
                     "Please respond with valid JSON only, no markdown fences, no preamble.",
                 },
             ]
-        except _InvalidScopesError as exc:
-            logger.warning("Invalid on_this_day scopes on attempt %d: %s", attempt, exc)
-            messages = [
-                {"role": "user", "content": user_message},
-                {"role": "assistant", "content": text},
-                {
-                    "role": "user",
-                    "content": "The on_this_day array has incorrect scopes. "
-                    "You MUST return exactly 3 events with scopes "
-                    '"country", "continent", "world" — one of each, no duplicates. '
-                    "Please fix and respond with valid JSON only.",
-                },
-            ]
         except anthropic.APIError as exc:
             logger.warning("API error on attempt %d: %s", attempt, exc)
             if attempt == MAX_RETRIES:
@@ -224,6 +174,277 @@ async def edit_content(
                     f"Editor failed after {MAX_RETRIES} retries: {exc}"
                 ) from exc
 
-    raise RuntimeError(
-        f"Editor failed after {MAX_RETRIES} retries: invalid JSON or scopes"
+    raise RuntimeError(f"Editor failed after {MAX_RETRIES} retries: invalid JSON")
+
+
+CONDENSE_PROMPT = """\
+You are the copy editor of a private daily newspaper. The edition below \
+renders on {pages_now} A4 pages but must fit on {max_pages} pages \
+(one sheet printed recto-verso). Shorten the text by about {reduction}% \
+so that it fits.
+
+RULES:
+- Keep EVERY article: the same must_reads and the same articles. \
+  Never drop an item.
+- Keep every headline exactly as it is.
+- Shorten summaries and decks; keep the key facts and names.
+- Every article keeps a non-empty deck and a non-empty summary, \
+  including articles moved to "Brèves".
+- Keep source_type, source_handle and score unchanged.
+- Keep every figure exactly as in the original article. Never write a \
+  number that is not in the article.
+- You may move the lowest-scored articles of a section to "Brèves".
+- Never add information that is not already in the text.
+- Keep the same language ({language}).
+- Shorten edition_note to 2 sentences at most, with no new figure.
+
+Respond with valid JSON only, no markdown fences, no preamble, with \
+exactly these keys: "must_reads", "sections", "edition_note" \
+(same structure as the input).
+"""
+
+
+MUST_READS = "must_reads"
+BREVES = "Brèves"
+_TEXT_FIELDS = ("headline", "deck", "summary")
+_SOURCE_FIELDS = ("source_type", "source_handle")
+_SPACES = " \u00a0\u202f\u2009"  # space, no-break space, narrow no-break space, thin space
+_NUMBER_RE = re.compile(
+    rf"\d{{1,3}}(?:[{_SPACES}]\d{{3}})+(?:[.,]\d+)?"  # 1 234 567,89
+    r"|\d+(?:[.,]\d+)*"  # 1234, 3,5, 1,234.5
+)
+
+
+def _text(item: dict, key: str) -> str:
+    """Return a text field of an article, or "" if it is missing or not text."""
+    value = item.get(key)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _number_values(token: str) -> set[Decimal | str]:
+    """Return every value a number can mean, written French or English style.
+
+    "1 234,5", "1234.5" and "1,234.5" all mean 1234.5. "1,234" may mean 1234
+    (English) or 1.234 (French), so both values are returned. A token that is
+    not a valid number in either style (e.g. "2.3.4") is returned as is.
+    """
+    compact = re.sub(f"[{_SPACES}]", "", token)
+    values: set[Decimal | str] = set()
+    for thousands, decimal_sep in ((",", "."), (".", ",")):
+        integer, _, fraction = compact.partition(decimal_sep)
+        if decimal_sep in fraction or thousands in fraction:
+            continue
+        groups = integer.split(thousands)
+        if len(groups) > 1 and (
+            not 1 <= len(groups[0]) <= 3 or any(len(g) != 3 for g in groups[1:])
+        ):
+            continue
+        values.add(Decimal("".join(groups) + (f".{fraction}" if fraction else "")))
+    return values or {compact}
+
+
+def _number_tokens(text: str) -> list[tuple[str, list[str]]]:
+    """Return each number of a text with its space-separated parts."""
+    return [
+        (match.group(), re.split(f"[{_SPACES}]", match.group()))
+        for match in _NUMBER_RE.finditer(text)
+    ]
+
+
+def _known_numbers(text: str) -> set[Decimal | str]:
+    """Return every value the numbers of a text can mean.
+
+    The parts of a space-separated number are included too, in case two
+    neighbouring numbers ("en 2024 150 sites") were read as one.
+    """
+    known: set[Decimal | str] = set()
+    for token, parts in _number_tokens(text):
+        known |= _number_values(token)
+        for part in parts:
+            known |= _number_values(part)
+    return known
+
+
+def _unknown_numbers(text: str, known: set[Decimal | str]) -> list[str]:
+    """Return the numbers of `text` that do not appear among `known`."""
+    unknown = []
+    for token, parts in _number_tokens(text):
+        if _number_values(token) & known:
+            continue
+        if len(parts) > 1 and all(_number_values(part) & known for part in parts):
+            continue
+        unknown.append(token)
+    return unknown
+
+
+def _article_text(item: dict) -> str:
+    return " ".join(_text(item, key) for key in _TEXT_FIELDS)
+
+
+def _original_articles(edition: dict) -> list[tuple[str, dict]]:
+    """List the (section, article) pairs of an edition, must-reads first.
+
+    Items that are not JSON objects are skipped.
+    """
+    articles: list[tuple[str, dict]] = []
+    must_reads = edition.get(MUST_READS)
+    if isinstance(must_reads, list):
+        articles.extend((MUST_READS, item) for item in must_reads if isinstance(item, dict))
+    sections = edition.get("sections")
+    if isinstance(sections, dict):
+        for name, items in sections.items():
+            if isinstance(items, list):
+                articles.extend((name, item) for item in items if isinstance(item, dict))
+    return articles
+
+
+def _article_problem(
+    original_section: str, original: dict, section: str, condensed: dict
+) -> str | None:
+    """Return why a condensed article does not faithfully match its original."""
+    for key in _TEXT_FIELDS:
+        value = condensed.get(key)
+        if value is not None and not isinstance(value, str):
+            return f"{key} is not text"
+    for key in ("deck", "summary"):
+        if _text(original, key) and not _text(condensed, key):
+            return f"{key} is missing"
+    if section == BREVES and original_section != BREVES and not _text(condensed, "deck"):
+        return "moved to Brèves without a deck"
+    for key in _SOURCE_FIELDS:
+        if condensed.get(key) != original.get(key):
+            return f"{key} changed"
+    unknown = _unknown_numbers(_article_text(condensed), _known_numbers(_article_text(original)))
+    if unknown:
+        return f"number {unknown[0]!r} is not in the original article"
+    return None
+
+
+def _condense_rejection(before: dict, after: Any) -> str | None:
+    """Return why a condensed edition must be rejected, or None if it is faithful.
+
+    The condensed edition must keep the same must-reads in the same order and
+    the same articles (moves between sections are allowed). Each article,
+    matched to its original by headline, must keep its deck, summary and
+    source, and must not contain a number that is not in the original article.
+    The edition note must not contain a number that is not in the edition.
+    """
+    if not isinstance(after, dict):
+        return "the answer is not a JSON object"
+    must_reads = after.get(MUST_READS)
+    sections = after.get("sections")
+    if not isinstance(must_reads, list) or not isinstance(sections, dict):
+        return "must_reads or sections is malformed"
+    if not all(isinstance(items, list) for items in sections.values()):
+        return "a section is not a list"
+    condensed = [(MUST_READS, item) for item in must_reads] + [
+        (name, item) for name, items in sections.items() for item in items
+    ]
+    if not all(isinstance(item, dict) for _, item in condensed):
+        return "an article is not a JSON object"
+
+    originals = _original_articles(before)
+    before_must = [_text(item, "headline") for section, item in originals if section == MUST_READS]
+    if before_must != [_text(item, "headline") for item in must_reads]:
+        return "the must-reads were changed"
+    if Counter(_text(item, "headline") for _, item in originals) != Counter(
+        _text(item, "headline") for _, item in condensed
+    ):
+        return "articles were dropped, added or renamed"
+
+    pool: dict[str, list[tuple[str, dict]]] = defaultdict(list)
+    for section, item in originals:
+        pool[_text(item, "headline")].append((section, item))
+    for section, item in condensed:
+        headline = _text(item, "headline")
+        candidates = pool[headline]
+        problems = [_article_problem(s, original, section, item) for s, original in candidates]
+        if None not in problems:
+            return f"{headline!r}: {problems[0]}"
+        candidates.pop(problems.index(None))
+
+    note = after.get("edition_note")
+    if note is not None:
+        if not isinstance(note, str):
+            return "edition_note is not text"
+        known = _known_numbers(
+            " ".join(_article_text(item) for _, item in originals)
+            + " "
+            + (before.get("edition_note") if isinstance(before.get("edition_note"), str) else "")
+        )
+        unknown = _unknown_numbers(note, known)
+        if unknown:
+            return f"edition_note: number {unknown[0]!r} is not in the edition"
+    return None
+
+
+def _same_articles(before: dict, after: Any) -> bool:
+    """Return True if `after` faithfully keeps every article of `before`."""
+    return _condense_rejection(before, after) is None
+
+
+async def condense_content(
+    editor_output: dict,
+    pages_now: int,
+    config: Config,
+    reduction: int = 20,
+) -> dict | None:
+    """Ask the editor to shorten an edition that overflows, keeping every article.
+
+    Args:
+        editor_output: Edition currently too long.
+        pages_now: Number of pages the edition currently renders on.
+        config: Application configuration.
+        reduction: Target text reduction, in percent.
+
+    Returns:
+        The condensed edition (other keys such as on_this_day are kept as is),
+        or None if the editor failed or its answer was not faithful to the
+        original (see _condense_rejection).
+    """
+    system = CONDENSE_PROMPT.format(
+        pages_now=pages_now,
+        max_pages=config.newspaper.pages,
+        reduction=reduction,
+        language=config.newspaper.language,
     )
+    payload = {
+        "must_reads": editor_output.get("must_reads", []),
+        "sections": editor_output.get("sections", {}),
+        "edition_note": editor_output.get("edition_note", ""),
+    }
+    user_message = json.dumps(payload, ensure_ascii=False)
+    client = anthropic.Anthropic()
+
+    for attempt in range(1, CONDENSE_RETRIES + 1):
+        logger.info("Condense API call attempt %d/%d (-%d%%)", attempt, CONDENSE_RETRIES, reduction)
+        try:
+            response = client.messages.create(
+                model=EDITOR_MODEL,
+                max_tokens=8192,
+                system=system,
+                messages=[{"role": "user", "content": user_message}],
+            )
+            condensed = _parse_json(response.content[0].text)
+        except json.JSONDecodeError:
+            logger.warning("Condense: invalid JSON on attempt %d", attempt)
+            continue
+        except anthropic.APIError as exc:
+            logger.warning("Condense: API error on attempt %d: %s", attempt, exc)
+            continue
+
+        rejection = _condense_rejection(editor_output, condensed)
+        if rejection:
+            logger.warning("Condense: answer rejected on attempt %d (%s)", attempt, rejection)
+            continue
+
+        return {
+            **editor_output,
+            "must_reads": condensed["must_reads"],
+            "sections": condensed["sections"],
+            "edition_note": condensed["edition_note"]
+            if isinstance(condensed.get("edition_note"), str)
+            else editor_output.get("edition_note", ""),
+        }
+
+    return None

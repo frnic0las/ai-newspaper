@@ -1,4 +1,4 @@
-"""Pipeline orchestrator for The Morning Proof — ai-newspaper."""
+"""Pipeline orchestrator for La Crème de l'Info — ai-newspaper."""
 
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ from agents.config import Config
 from agents.editor import edit_content
 from agents.fetcher import fetch_bluesky, fetch_email, fetch_substack
 from agents.finance import fetch_finance_data
-from agents.renderer import html_to_pdf, print_pdf, render_newspaper
+from agents.history import get_on_this_day
+from agents.layout import fit_to_pages
+from agents.renderer import html_to_pdf, print_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -69,9 +71,16 @@ async def run_pipeline(config: Config, dry_run: bool = False, pdf_only: bool = F
         logger.info("Editor selected %d articles", total)
         logger.info("Step 3 done in %.1fs", time.monotonic() - t0)
 
-        # STEP 4 — RENDER HTML
+        # STEP 3b — MÉMOIRES DU PASSÉ (fact-checked against Wikipedia)
         t0 = time.monotonic()
-        html_path = render_newspaper(editor_output, finance_data, config)
+        on_this_day = await _wrap_sync(get_on_this_day, config)
+        editor_output = {**editor_output, "on_this_day": on_this_day}
+        logger.info("Mémoires du passé: %d verified event(s)", len(on_this_day))
+        logger.info("Step 3b done in %.1fs", time.monotonic() - t0)
+
+        # STEP 4 — RENDER HTML (fit to the configured page count)
+        t0 = time.monotonic()
+        html_path, editor_output = await fit_to_pages(editor_output, finance_data, config)
         logger.info("Rendered HTML to %s", html_path)
         logger.info("Step 4 done in %.1fs", time.monotonic() - t0)
 

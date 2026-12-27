@@ -139,6 +139,30 @@ TWITTER_BEARER_TOKEN=...
 IMAP_PASSWORD=...
 ```
 
+## How the edition stays on one sheet
+
+`newspaper.pages` (2 by default, one sheet printed recto-verso) is a hard
+limit. After rendering, the PDF pages are counted. If the edition overflows,
+the editor is asked to condense the text, and, as a last resort, a tighter
+typography is applied. A condensed answer is rejected (and the previous text
+kept) if any article was dropped or renamed, lost its deck or summary, changed
+source, or contains a number that is not in the original article.
+
+## "Mémoires du passé" — no unverified facts
+
+Historical events are never generated from the model's memory alone:
+
+1. The French Wikipedia page of the day (e.g. "27 décembre") is fetched and
+   parsed.
+2. The model picks one candidate per scope (country / continent / world) among
+   those entries (each entry is used once), with diversity rules: varied themes and eras, at most one
+   war or military event per edition and none if one was printed in the
+   previous 3 editions, nothing printed in the last 365 days.
+3. A separate fact-checking call verifies each candidate against the Wikipedia
+   entry and the linked article (facts, year, place). Unverified candidates
+   are dropped: the section shows fewer events, or none, rather than a doubtful
+   one.
+
 ## Usage
 
 | Command | Description |
@@ -159,6 +183,8 @@ ai-newspaper/
 │   ├── orchestrator.py  # Pipeline coordinator
 │   ├── fetcher.py       # Content fetchers (Bluesky, RSS, Email)
 │   ├── editor.py        # AI curation & translation agent
+│   ├── history.py       # "Mémoires du passé", fact-checked against Wikipedia
+│   ├── layout.py        # Page-fit loop (never more than `newspaper.pages`)
 │   ├── finance.py       # Market data fetcher
 │   └── renderer.py      # HTML/PDF renderer + CUPS print
 ├── templates/
@@ -166,6 +192,7 @@ ai-newspaper/
 ├── output/              # Generated files (gitignored)
 │   ├── latest.html
 │   ├── latest.pdf
+│   ├── history.json     # Events already printed in "Mémoires du passé"
 │   └── archive/
 ├── logs/                # Daily logs (gitignored)
 └── tests/               # Test suite
