@@ -434,7 +434,8 @@ def get_on_this_day(
 ) -> list[dict]:
     """Build the verified 'Mémoires du passé' events for the day.
 
-    Never raises: on any failure the section is left empty (hidden).
+    Never raises: on any failure the section is left empty (hidden), so the
+    rest of the edition is still printed.
 
     Args:
         config: Application configuration.
@@ -445,7 +446,15 @@ def get_on_this_day(
         Up to 3 events ({"year", "headline", "description", "scope"}),
         each verified against Wikipedia.
     """
-    day = day or paris_today()
+    try:
+        return _build_on_this_day(config, day or paris_today(), history_path)
+    except Exception:
+        logger.warning("History: unexpected error — section skipped", exc_info=True)
+        return []
+
+
+def _build_on_this_day(config: Config, day: date, history_path: Path) -> list[dict]:
+    """Implementation of get_on_this_day (may raise on unexpected errors)."""
     country = config.newspaper.history.country
     continent = config.newspaper.history.continent
     day_label = f"{day_page_title(day)} (Europe/Paris)"

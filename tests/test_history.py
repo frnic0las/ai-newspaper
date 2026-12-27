@@ -302,3 +302,8 @@ def test_war_rule_in_prompt_during_cooldown(mock_cls, _entries, _extract, tmp_pa
     system = client.messages.create.call_args.kwargs["system"]
     assert "Do NOT pick any war" in system
     assert "1944: Bataille" in system  # recent headline listed
+
+
+@patch("agents.history.fetch_day_entries", side_effect=AttributeError("unexpected"))
+def test_unexpected_error_never_breaks_the_edition(_entries, tmp_path):
+    assert get_on_this_day(_config(), DAY, tmp_path / "history.json") == []
