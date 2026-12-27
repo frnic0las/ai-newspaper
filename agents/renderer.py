@@ -33,6 +33,7 @@ def render_newspaper(
     editor_output: dict,
     finance_data: dict,
     config: Config,
+    compact_level: int = 0,
 ) -> Path:
     """Render the newspaper HTML from editor output and finance data.
 
@@ -40,6 +41,8 @@ def render_newspaper(
         editor_output: Dict with must_reads, sections, and edition_note.
         finance_data: Finance data dict grouped by category.
         config: Application configuration.
+        compact_level: 0 for the normal layout, 1-2 for progressively
+            tighter typography (used only when the edition overflows).
 
     Returns:
         Path to the rendered output/latest.html file.
@@ -65,6 +68,7 @@ def render_newspaper(
         "scope_labels": scope_labels,
         "edition_note": editor_output["edition_note"],
         "config_pages": config.newspaper.pages,
+        "compact_level": compact_level,
     }
 
     def format_us_number(value: object) -> str:
@@ -87,6 +91,21 @@ def render_newspaper(
 
     logger.info("Rendered → %s", output_path)
     return output_path
+
+
+def count_pdf_pages(html_path: Path) -> int:
+    """Return the number of A4 pages the HTML file renders on.
+
+    Args:
+        html_path: Path to the rendered HTML file.
+
+    Returns:
+        Page count of the PDF WeasyPrint would produce.
+    """
+    from weasyprint import HTML  # lazy import — requires system libs (pango, gobject)
+
+    document = HTML(filename=str(html_path)).render(presentational_hints=True)
+    return len(document.pages)
 
 
 def html_to_pdf(html_path: Path) -> Path:

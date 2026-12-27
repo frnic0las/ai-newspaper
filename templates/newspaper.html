@@ -423,9 +423,25 @@
       font-size: 36pt;
     }
   }
+
+  /* ── COMPACT LAYOUTS (only used when the edition overflows) ── */
+  body.compact-1 { font-size: 8.6pt; line-height: 1.38; }
+  body.compact-1 .article-body { font-size: 8pt; line-height: 1.38; }
+  body.compact-1 .article-dek { font-size: 7.6pt; }
+  body.compact-1 .article-headline.lg { font-size: 12.5pt; }
+  body.compact-1 .article-headline.md { font-size: 9.5pt; }
+  body.compact-1 .on-this-day-desc { font-size: 7.2pt; }
+
+  body.compact-2 { font-size: 8.2pt; line-height: 1.32; }
+  body.compact-2 .article-body { font-size: 7.6pt; line-height: 1.32; }
+  body.compact-2 .article-dek { font-size: 7.2pt; }
+  body.compact-2 .article-headline.lg { font-size: 11.5pt; }
+  body.compact-2 .article-headline.md { font-size: 9pt; }
+  body.compact-2 .on-this-day-desc { font-size: 7pt; }
+  body.compact-2 .masthead-title { font-size: 30pt; }
 </style>
 </head>
-<body>
+<body{% if compact_level %} class="compact-{{ compact_level }}"{% endif %}>
 
 <!-- ── MASTHEAD ── -->
 <header class="masthead">

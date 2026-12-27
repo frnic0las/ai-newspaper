@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 from datetime import datetime, timezone
 
 import anthropic
@@ -25,11 +26,16 @@ RULES:
    Merge complementary angles into one article when relevant.
 3. SCORING: score each item 1-10 on: depth, originality, substance.
    Discard items scoring below 6. Discard items under 3 sentences.
-4. VOLUME: the final newspaper must fill between 1.5 and {pages} A4 pages \
-   when printed. For {pages}=2, select 12-15 articles minimum. \
-   Prefer longer summaries (6-8 sentences) for must-reads and lead articles. \
-   Short articles (Brèves) should be 3-4 sentences minimum. \
-   Never truncate content to fit — expand summaries if needed to fill pages.
+4. LENGTH: the newspaper is printed on {pages} A4 pages at most \
+   (one sheet printed recto-verso). Keep every item worth reading — \
+   never drop news to save space — but write tightly: \
+   - must-read deck: 1 sentence, max 30 words \
+   - first article of each section: summary of 4-6 sentences, max 110 words \
+   - other articles: summary of 2-4 sentences, max 70 words \
+   - Brèves: deck of 1 sentence (max 25 words), summary of 1 sentence \
+   - edition_note: 2 sentences max \
+   The layout engine counts pages after rendering and will ask you to \
+   condense the text if the edition is too long.
 4b. EMAIL NEWSLETTERS: \
    Email items contain newsletter content. For each distinct \
    article or section in the email: \
@@ -39,7 +45,8 @@ RULES:
      text. Do not add external context or information. \
    - Remove only: personal greetings, sponsor sections, \
      and raw price tables \
-   - Include ALL articles regardless of score (override minimum 6)
+   - Include ALL articles regardless of score (override minimum 6); \
+     minor items go to Brèves
 5. FINANCE: never include content that duplicates what the finance
    section already shows (prices, % changes).
 6. LANGUAGE: write everything in {language}. Translate source content
@@ -51,11 +58,11 @@ RULES:
    - Tech & IA
    - Finance & Macro
    - Long Reads
-   - Brèves (short items, max 3 sentences each)
+   - Brèves (short items: headline + one-sentence deck)
 9. For each article write:
    - A compelling headline in {language}
    - A deck (1 sentence subtitle) in {language}
-   - A summary of 3-8 sentences in {language} with journalistic angle
+   - A summary in {language} with journalistic angle, following the LENGTH rule
    - source_type badge (bluesky/x/substack/email)
    - source_handle or feed_name
 10. HISTORICAL EVENTS ("Mémoires du passé"): generate exactly 3 significant \
@@ -105,6 +112,8 @@ Use this exact schema:
 """
 
 MAX_RETRIES = 3
+CONDENSE_RETRIES = 2
+EDITOR_MODEL = "claude-sonnet-4-6"
 _REQUIRED_SCOPES = {"country", "continent", "world"}
 
 
@@ -184,7 +193,7 @@ async def edit_content(
         logger.info("Editor API call attempt %d/%d", attempt, MAX_RETRIES)
         try:
             response = client.messages.create(
-                model="claude-sonnet-4-6",
+                model=EDITOR_MODEL,
                 max_tokens=8192,
                 system=system,
                 messages=messages,
@@ -227,3 +236,112 @@ async def edit_content(
     raise RuntimeError(
         f"Editor failed after {MAX_RETRIES} retries: invalid JSON or scopes"
     )
+
+
+CONDENSE_PROMPT = """\
+You are the copy editor of a private daily newspaper. The edition below \
+renders on {pages_now} A4 pages but must fit on {max_pages} pages \
+(one sheet printed recto-verso). Shorten the text by about {reduction}% \
+so that it fits.
+
+RULES:
+- Keep EVERY article: the same must_reads and the same articles. \
+  Never drop an item.
+- Keep every headline exactly as it is.
+- Shorten summaries and decks; keep the key facts, names and figures.
+- You may move the lowest-scored articles of a section to "Brèves".
+- Never add information that is not already in the text.
+- Keep the same language ({language}).
+- Shorten edition_note to 2 sentences at most.
+
+Respond with valid JSON only, no markdown fences, no preamble, with \
+exactly these keys: "must_reads", "sections", "edition_note" \
+(same structure as the input).
+"""
+
+
+def _headlines(edition: dict) -> Counter[str]:
+    """Count every headline of an edition (must-reads and all sections)."""
+    headlines: Counter[str] = Counter(
+        item.get("headline", "") for item in edition.get("must_reads", [])
+    )
+    for articles in edition.get("sections", {}).values():
+        headlines.update(item.get("headline", "") for item in articles)
+    return headlines
+
+
+def _same_articles(before: dict, after: dict) -> bool:
+    """Return True if `after` keeps exactly the same articles as `before`."""
+    if not isinstance(after.get("must_reads"), list) or not isinstance(
+        after.get("sections"), dict
+    ):
+        return False
+    before_must = [item.get("headline") for item in before.get("must_reads", [])]
+    after_must = [item.get("headline") for item in after["must_reads"]]
+    return before_must == after_must and _headlines(before) == _headlines(after)
+
+
+async def condense_content(
+    editor_output: dict,
+    pages_now: int,
+    config: Config,
+    reduction: int = 20,
+) -> dict | None:
+    """Ask the editor to shorten an edition that overflows, keeping every article.
+
+    Args:
+        editor_output: Edition currently too long.
+        pages_now: Number of pages the edition currently renders on.
+        config: Application configuration.
+        reduction: Target text reduction, in percent.
+
+    Returns:
+        The condensed edition (other keys such as on_this_day are kept as is),
+        or None if the editor failed or dropped/renamed an article.
+    """
+    system = CONDENSE_PROMPT.format(
+        pages_now=pages_now,
+        max_pages=config.newspaper.pages,
+        reduction=reduction,
+        language=config.newspaper.language,
+    )
+    payload = {
+        "must_reads": editor_output.get("must_reads", []),
+        "sections": editor_output.get("sections", {}),
+        "edition_note": editor_output.get("edition_note", ""),
+    }
+    user_message = json.dumps(payload, ensure_ascii=False)
+    client = anthropic.Anthropic()
+
+    for attempt in range(1, CONDENSE_RETRIES + 1):
+        logger.info("Condense API call attempt %d/%d (-%d%%)", attempt, CONDENSE_RETRIES, reduction)
+        try:
+            response = client.messages.create(
+                model=EDITOR_MODEL,
+                max_tokens=8192,
+                system=system,
+                messages=[{"role": "user", "content": user_message}],
+            )
+            condensed = _parse_json(response.content[0].text)
+        except json.JSONDecodeError:
+            logger.warning("Condense: invalid JSON on attempt %d", attempt)
+            continue
+        except anthropic.APIError as exc:
+            logger.warning("Condense: API error on attempt %d: %s", attempt, exc)
+            continue
+
+        if not _same_articles(editor_output, condensed):
+            logger.warning(
+                "Condense: articles were dropped or renamed on attempt %d — rejected",
+                attempt,
+            )
+            continue
+
+        return {
+            **editor_output,
+            "must_reads": condensed["must_reads"],
+            "sections": condensed["sections"],
+            "edition_note": condensed.get("edition_note", editor_output.get("edition_note", "")),
+        }
+
+    return None
